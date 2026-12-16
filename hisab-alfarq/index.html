@@ -434,7 +434,7 @@
       <h1>Calcul de l'écart <span style="font-size:.55em;background:#ffb000;color:#111;border-radius:8px;padding:2px 10px;vertical-align:middle">Version 43</span></h1>
       <div class="sub" id="workHoursLabel">N° Bon et chauffeur — jour de travail 08:00–01:00 (modifiable dans Paramètres) : après 00:00, le camion compte dans le jour précédent</div>
     </div>
-    <div><div class="today" id="todayBox"></div><button type="button" id="settingsToggleBtn" aria-expanded="false" style="margin-top:8px;font-size:15px;font-weight:900;padding:8px 14px;">⚙ Paramètres</button></div>
+    <div><div class="today" id="todayBox"></div><button type="button" id="suiviOpenBtn" style="margin-top:8px;font-size:15px;font-weight:900;padding:8px 14px;">🚛 Suivi des camions</button> <button type="button" id="settingsToggleBtn" aria-expanded="false" style="margin-top:8px;font-size:15px;font-weight:900;padding:8px 14px;">⚙ Paramètres</button></div>
   </header>
   <section class="card" id="confirmMiniCard" title="Ouvrir Confirmation">
     <h2>Confirmation</h2>
@@ -455,8 +455,8 @@
   </section>
   </div>
 
-  <section class="card" id="suiviCard" style="border:3px solid #2e7d32;">
-    <h2>🚛 Suivi des camions</h2>
+  <section class="card" id="suiviCard" hidden style="border:3px solid #2e7d32;">
+    <h2>🚛 Suivi des camions <button type="button" id="suiviBackBtn" style="float:right;font-size:15px;font-weight:900;padding:6px 12px;">← Retour au rapport</button></h2>
     <p style="color:var(--muted);font-weight:600;margin:0 0 10px;">Deux listes séparées : camions en attente de chargement et camions chargés. Le changement part automatiquement vers le site.</p>
     <form id="suiviForm" class="suiviform" autocomplete="off">
       <label>Immatriculation *<input type="text" id="suiviPlate" placeholder="Ex. : 40-505-18" required></label>
@@ -2340,6 +2340,16 @@ function init(){
   wireLiaisonEcart();
 
   $("entryForm").addEventListener("submit", submitForm);
+  function showSuiviPage(show){
+    ["confirmMiniCard","monthCard","confirmCard","listCard"].forEach(function(id){
+      if ($(id)) $(id).hidden = !!show;
+    });
+    if ($("suiviCard")) $("suiviCard").hidden = !show;
+    if (show) renderSuivi();
+    window.scrollTo({top:0,behavior:"smooth"});
+  }
+  if ($("suiviOpenBtn")) $("suiviOpenBtn").addEventListener("click", function(){ showSuiviPage(true); });
+  if ($("suiviBackBtn")) $("suiviBackBtn").addEventListener("click", function(){ showSuiviPage(false); });
   if ($("suiviForm")) $("suiviForm").addEventListener("submit", function(ev){
     ev.preventDefault();
     var plate = normalizePlate($("suiviPlate").value);
