@@ -550,7 +550,8 @@
       <label>Dépôt privé <input type="text" id="ghRepo" value="hisab-alfarq-prive" autocomplete="off"></label>
       <label>Jeton <input type="password" id="ghToken" autocomplete="off" placeholder="github_pat_…"></label>
       <button type="button" class="primary" id="githubConnectBtn">Connecter le site</button>
-      <span id="ghStatus"></span>
+      <button type="button" class="primary" id="ghSendBtn">📤 Envoyer maintenant</button><br>
+      <span id="ghStatus" style="display:block;margin-top:8px;font-weight:900;"></span>
     </div>
       <div id="dropboxBox" style="margin:10px 0;padding:12px;border:3px dashed #0061ff;border-radius:14px;background:#fff;">
       <b>☁️ Dropbox gratuit — téléphone loin, sans Google (recommandé)</b><br>
@@ -562,7 +563,7 @@
       <button type="button" id="driveManualBtn">Envoi manuel (Drive web)</button><br>
       <span>Google Drive reste optionnel : sur le téléphone, téléchargez hisab-alfarq-sync.json depuis Dropbox ou Google Drive, puis ici touchez « 📱 Charger les données du PC » et choisissez ce fichier.</span>
     </div>
-    <p style="color:var(--muted);font-weight:600;margin:10px 0 0;">Application extensible — Version 41 : connexion du site dans Paramètres seulement (bouton ⚙ Paramètres en haut), page principale = rapport seulement. Version 40 : sélection d'affichage par date et heures (ex. 10 décembre de 08:00 à 01:00 la nuit suivante), heures du jour de travail modifiables ci-dessus, colonnes affichables, sauvegarde/restauration JSON, import PDF, sélection, rapports journalier et mensuel. De nouvelles colonnes, produits ou rapports peuvent être ajoutés sans perdre les données enregistrées.</p>
+    <p style="color:var(--muted);font-weight:600;margin:10px 0 0;">Application extensible — Version 42 : bouton « 📤 Envoyer maintenant » + état visible dans Paramètres, envoi automatique à l'ouverture, dépôt privé vide accepté. Version 41 : connexion du site dans Paramètres seulement (bouton ⚙ Paramètres en haut), page principale = rapport seulement. Version 40 : sélection d'affichage par date et heures (ex. 10 décembre de 08:00 à 01:00 la nuit suivante), heures du jour de travail modifiables ci-dessus, colonnes affichables, sauvegarde/restauration JSON, import PDF, sélection, rapports journalier et mensuel. De nouvelles colonnes, produits ou rapports peuvent être ajoutés sans perdre les données enregistrées.</p>
   </section>
 
 </div>
@@ -1766,7 +1767,7 @@ var syncTimer = null, syncApplying = false;
 function syncPayload(){
   var st = {};
   try { st = JSON.parse(localStorage.getItem("hisab-alfarq-settings-v1") || "{}"); } catch(e) {}
-  return { app:"hisab-alfarq", version:40, exportedAt:new Date().toISOString(),
+  return { app:"hisab-alfarq", version:42, exportedAt:new Date().toISOString(),
     entries:entries, pdfConfirmRows:pdfConfirmRows,
     liaisonRecords:liaisonRecords, settings:st,
     workStart:(typeof workStart!=="undefined"?workStart:"08:00"),
@@ -1778,11 +1779,11 @@ function schedulePhoneSync(){
   clearTimeout(syncTimer);
   syncTimer = setTimeout(sendPhoneSync, 800);
 }
-function sendPhoneSync(){
+function sendPhoneSync(manual){
   try {
     if (window.chrome && window.chrome.webview && window.chrome.webview.postMessage)
       window.chrome.webview.postMessage(JSON.stringify(
-        { type:"phoneSyncWrite", payload:syncPayload() }));
+        { type:"phoneSyncWrite", manual:!!manual, payload:syncPayload() }));
   } catch(e) {}
 }
 function applySyncData(data, silent){
@@ -1830,12 +1831,24 @@ function tryGitHubFetch(){
         "Authorization":"Bearer " + cfg.token,
         "Accept":"application/vnd.github.raw+json",
         "X-GitHub-Api-Version":"2022-11-28" } })
-    .then(function(r){ return r.ok ? r.json() : null; })
-    .then(function(d){
-      if (d && applySyncData(d, true) && $("ghStatus"))
-        $("ghStatus").textContent = "✓ Rapport à jour " + new Date().toLocaleTimeString();
+    .then(function(r){
+      if (!r.ok){
+        if ($("ghStatus")) $("ghStatus").textContent =
+          (r.status === 404)
+          ? "⚠ Aucun rapport reçu pour le moment : sur le PC, Paramètres → « 📤 Envoyer maintenant »."
+          : "⚠ Lecture refusée (" + r.status + ") : vérifiez le jeton téléphone (Contents read-only, dépôt privé).";
+        return null;
+      }
+      return r.json();
     })
-    .catch(function(){});
+    .then(function(d){
+      if (d){ applySyncData(d, true);
+        if ($("ghStatus")) $("ghStatus").textContent =
+          "✓ Rapport à jour " + new Date().toLocaleTimeString(); }
+    })
+    .catch(function(){
+      if ($("ghStatus")) $("ghStatus").textContent =
+        "⚠ Pas de connexion internet pour le moment."; });
 }
 function setPdfConfirmRows(rows){
   pdfConfirmRows = sortEntries(rows.filter(function(r){
@@ -2186,6 +2199,7 @@ function wireLiaisonEcart(){
       if (d && d.type === "phoneSyncStatus"){
         var el = $("syncStatus");
         if (el) el.textContent = d.message || "";
+        if ($("ghStatus")) $("ghStatus").textContent = d.message || "";
         if (d.toast) toast(d.message);
       }
     });
@@ -2402,7 +2416,7 @@ function init(){
   $("restoreBtn").addEventListener("click", function(){ $("restoreInput").click(); });
   if ($("phoneLoadBtn")) $("phoneLoadBtn").addEventListener("click", function(){ $("restoreInput").click(); });
   if ($("syncNowBtn")) $("syncNowBtn").addEventListener("click", function(){
-    if (window.chrome && window.chrome.webview) sendPhoneSync();
+    if (window.chrome && window.chrome.webview){ sendPhoneSync(true); toast("Envoi en cours…"); }
     else toast("Sur le téléphone : touchez « 📱 Charger les données du PC »");
   });
   function postToExe(type){
@@ -2471,6 +2485,16 @@ function init(){
       tryGitHubFetch();
     }
   });
+  if ($("ghSendBtn")) $("ghSendBtn").addEventListener("click", function(){
+    if (window.chrome && window.chrome.webview){
+      sendPhoneSync(true);
+      if ($("ghStatus")) $("ghStatus").textContent = "Envoi en cours…";
+      toast("Envoi en cours…");
+    } else { tryGitHubFetch(); toast("Lecture du rapport…"); }
+  });
+  /* Version 42 : envoi automatique a l'ouverture du programme PC */
+  if (window.chrome && window.chrome.webview)
+    setTimeout(function(){ sendPhoneSync(false); }, 2000);
   tryAutoFetchSync(); tryGitHubFetch();
   setInterval(function(){ tryAutoFetchSync(); tryGitHubFetch(); }, 30000); /* telephone hotspot : rapport toujours a jour */
   document.addEventListener("visibilitychange", function(){ if (!document.hidden){ tryAutoFetchSync(); tryGitHubFetch(); } });
