@@ -1979,7 +1979,8 @@ function applySyncData(data, silent){
   if (!data || data.app !== "hisab-alfarq" || !Array.isArray(data.entries)) return false;
   var stamp = "";
   try { stamp = localStorage.getItem(SYNC_STAMP_KEY) || ""; } catch(e) {}
-  if (silent && data.exportedAt && stamp && data.exportedAt <= stamp) return false;
+  if (silent && data.exportedAt && stamp && data.exportedAt <= stamp &&
+      dedupeSyncRows(data.entries).length === data.entries.length) return false;
   syncApplying = true;
   try {
     entries = dedupeSyncRows(data.entries); saveEntries(); loadEntries();
