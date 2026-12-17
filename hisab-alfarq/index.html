@@ -539,7 +539,7 @@ img{max-width:100%;}
       <label>Immatriculation *<input type="text" id="suiviPlate" placeholder="Ex. : 40-505-18" required></label>
       <label>Chauffeur<input type="text" id="suiviDriver" placeholder="Optionnel"></label>
       <label>Destination<input type="text" id="suiviDestination" placeholder="Ex. : Sétif"></label>
-<label>Sens<select id="suiviSens" style="display:block;margin-top:4px;padding:9px;border-radius:8px;font-size:16px;font-weight:900;"><option value="sortie">Sortie — خروج</option><option value="entree">Entrée — دخول</option></select></label>
+<label>Sens<select id="suiviSens" style="display:block;margin-top:4px;padding:9px;border-radius:8px;font-size:16px;font-weight:900;"><option value="entree">Entrée chargée — دخول محملة، تنتظر التفريغ</option><option value="sortie">Sortie vide — خروج فارغة، تنتظر التحميل</option></select></label>
       <button type="submit" class="primary" id="suiviAddBtn">+ En attente</button>
     </form>
     <div class="msg" id="suiviMsg" role="status"></div>
@@ -549,7 +549,7 @@ img{max-width:100%;}
         <div id="suiviWaitingList"></div>
       </div>
       <div class="suivilist loaded">
-        <h3>✅ Chargés (<span id="suiviLoadedCount">0</span>)</h3>
+        <h3>✅ Terminés — منتهية (<span id="suiviLoadedCount">0</span>)</h3>
         <div id="suiviLoadedList"></div>
       </div>
     </div>
@@ -1013,19 +1013,19 @@ function renderSuivi(){
   function rows(list, empty){
     if (!list.length) return '<div class="empty">' + empty + '</div>';
     return list.map(function(r){
-      var meta = [(r.sens === "entree" ? "⬇ Entrée" : "⬆ Sortie"), r.driver, r.destination].filter(Boolean).join(" — ");
+      var meta = [(r.sens === "entree" ? "⬇ Entrée — تنتظر التفريغ" : "⬆ Sortie — تنتظر التحميل"), r.driver, r.destination].filter(Boolean).join(" — ");
       var btn = r.status === "loaded"
         ? '<button type="button" data-suivi-toggle="' + esc(r.id) + '">↩ En attente</button>'
-        : '<button type="button" class="primary" data-suivi-toggle="' + esc(r.id) + '">' + (r.sens === "entree" ? "✅ Reçu" : "✅ Chargé") + '</button>';
+        : '<button type="button" class="primary" data-suivi-toggle="' + esc(r.id) + '">' + (r.sens === "entree" ? "✅ Déchargé — فُرّغت" : "✅ Chargé — شُحنت") + '</button>';
       return '<div class="suivirow"><div><div class="plate">' + esc(r.plate) + '</div>' +
         (meta ? '<div class="meta">' + esc(meta) + '</div>' : '') + '</div>' +
         (editable ? '<div>' + btn + ' <button type="button" class="danger" data-suivi-delete="' + esc(r.id) + '" aria-label="Supprimer">✕</button></div>' : '') +
         '</div>';
     }).join("");
   }
-  if ($("suiviEntreeList")) $("suiviEntreeList").innerHTML = rows(waitingEntree, "Aucun camion en attente d'entrée.");
-  if ($("suiviSortieList")) $("suiviSortieList").innerHTML = rows(waitingSortie, "Aucun camion en attente de sortie.");
-  if ($("suiviLoadedList")) $("suiviLoadedList").innerHTML = rows(loaded, "Aucun camion chargé.");
+  if ($("suiviEntreeList")) $("suiviEntreeList").innerHTML = rows(waitingEntree, "Aucun camion en attente de déchargement.");
+  if ($("suiviSortieList")) $("suiviSortieList").innerHTML = rows(waitingSortie, "Aucun camion en attente de chargement.");
+  if ($("suiviLoadedList")) $("suiviLoadedList").innerHTML = rows(loaded, "Aucun camion terminé.");
   if ($("suiviMsg") && !editable)
     $("suiviMsg").textContent = "Lecture seule sur le site : le changement se fait sur le PC.";
 }
