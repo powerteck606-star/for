@@ -2388,6 +2388,22 @@ function confirmSeqRanks(rows){
   return ranks;
 }
 function confirmPairCostParts(f, t, fRank, tRank){
+  /* VP13 (2e correction Confirmation, 2026-12-18) : le fichier
+     journalier n'a NI heure NI chauffeur (Expediteur seulement) et
+     le N° de ticket ne correspond pas au N° Bon. La preuve forte
+     est donc : meme plaque + annonce EXACTEMENT egal (meme bon,
+     saisi au pont-bascule depuis le recu). L'ancien cout faisait
+     passer le rang (ordre des bons GMAT contre ordre des heures
+     de pesee, qui peuvent s'inverser) avant l'annonce, d'ou des
+     alertes fausses de plusieurs quintaux. Maintenant :
+     - annonce exact : toujours eligible (jour a 3 jours pres),
+       cout faible, net proche puis rang departagent les voyages
+       repetes de la meme plaque ;
+     - annonce different : eligible seulement si l'ecart d'annonce
+       est petit (<=1, faute de saisie) ET le net proche (<=2),
+       avec un cout enorme pour ne jamais voler un ticket a
+       annonce exact. Sinon pas de correspondance : la ligne reste
+       "sans ticket" au lieu d'une fausse alerte. */
   var plateOk = f.plate && t.plate && plateKey(f.plate) === plateKey(t.plate);
   var bonOk = bonKey(f.receipt) === bonKey(t.receipt);
   if (!plateOk && !(bonOk && (!f.plate || !t.plate))) return null;
@@ -2395,23 +2411,26 @@ function confirmPairCostParts(f, t, fRank, tRank){
   var days = (isNaN(da) || isNaN(db)) ? 999 : Math.abs(da - db) / 86400000;
   var annF = parseNum(f.announced), annT = parseNum(t.announced);
   var annDiff = (annF > 0 && annT > 0) ? Math.abs(annF - annT) : null;
+  var annExact = annDiff !== null && annDiff <= 0.004;
   var netDiff = Math.abs(parseNum(f.net) - parseNum(t.net));
-  if (!(days <= 1 || (days <= 3 && annDiff !== null && annDiff <= 0.004) ||
-        (bonOk && days <= 1))) return null;
+  if (annExact){
+    if (!(days <= 3)) return null;
+  } else if (annDiff !== null){
+    if (!(days <= 1 && annDiff <= 1 && netDiff <= 2)) return null;
+  } else {
+    if (!(days <= 1 && netDiff <= 2)) return null;
+  }
   var ha = heureRank(f), hb = heureRank(t);
   var heureDiff = (ha >= 0 && hb >= 0) ? Math.abs(ha - hb) : null;
-  /* Voyage trop éloigné en heure, annoncé et net : pas le même. */
-  if (heureDiff !== null && heureDiff > 240 &&
-      (annDiff === null || annDiff > 2) && netDiff > 2) return null;
   var orderDiff = Math.abs((fRank || 1) - (tRank || 1));
   var parts = {
     days:days, heureDiff:heureDiff, orderDiff:orderDiff,
-    annDiff:annDiff, netDiff:netDiff,
+    annDiff:annDiff, netDiff:netDiff, annExact:annExact,
     cDays:days * 200000,
-    cHeure:(heureDiff === null ? 3000 : heureDiff * 20),
-    cOrder:orderDiff * 4000,
-    cAnn:(annDiff === null ? 1500 : Math.min(annDiff, 50) * 300),
-    cNet:Math.min(netDiff, 50) * 30
+    cHeure:(heureDiff === null ? 0 : heureDiff * 5),
+    cOrder:orderDiff * 300,
+    cAnn:annExact ? 0 : 50000 + (annDiff === null ? 2000 : Math.min(annDiff, 50) * 2000),
+    cNet:Math.min(netDiff, 50) * 400
   };
   parts.total = parts.cDays + parts.cHeure + parts.cOrder + parts.cAnn + parts.cNet;
   return parts;
@@ -2523,7 +2542,7 @@ function confirmAlertText(d){
     return "⚠ Constatée manquante de " + a + " par rapport au ticket — المعاينة ناقصة " + a + " عن التذكرة";
   return "⚠ Constatée excédentaire de " + a + " par rapport au ticket — المعاينة زائدة " + a + " عن التذكرة";
 }
-function confirmMiniTable(rows, netLabel){
+function confirmMiniTable(rows, netLabel, hideDriver){
   var h = '<div class="tablewrap"><table class="resp"><thead><tr>' +
     '<th>Date</th><th>Heure</th><th class="col-bon">N° Bon</th><th class="col-driver">Chauffeur</th>' +
     '<th>Immatriculation</th><th>' + netLabel + '</th></tr></thead><tbody>';
@@ -2532,7 +2551,7 @@ function confirmMiniTable(rows, netLabel){
     var dfr = dp.length === 3 ? dp[2] + "/" + dp[1] + "/" + dp[0] : workDayOf(r);
     h += '<tr><td class="num">' + esc(dfr) + '</td><td class="num">' + esc(normalizeHeure(r.heure) || "—") +
       '</td><td class="receipt">' + esc(r.receipt) +
-      '</td><td>' + esc(r.driver || "—") + '</td><td class="plate">' + esc(r.plate || "—") +
+      '</td><td>' + esc(hideDriver ? "—" : (r.driver || "—")) + '</td><td class="plate">' + esc(r.plate || "—") +
       '</td><td class="num">' + fmt(r.net) + '</td></tr>';
   });
   return h + '</tbody></table></div>';
@@ -2553,8 +2572,7 @@ function buildConfirmDiagnostic(){
     " | Alertes: " + c.diffs.length + " | Conformes: " + c.conformes +
     " | Fichier sans ticket: " + c.fileOnly.length +
     " | Tickets sans fichier: " + c.ticketOnly.length);
-  lines.push("Cout = jours*200000 + heure*20 (absente:3000) + rang*4000" +
-    " + annonce*300 (absent:1500, plafond 50) + net*30 (plafond 50).");
+  lines.push("Preuve forte : meme plaque + annonce exact. Annonce different : seulement ecart <=1 et net <=2, cout enorme.");
   lines.push("Appariement global un-a-un au moindre cout total par plaque.");
   if (!c.diffs.length) lines.push("\nAucune alerte.");
   c.diffs.forEach(function(d, idx){
@@ -2691,7 +2709,7 @@ function renderConfirmation(){
       h += '<tr class="bigdiff-' + cls + '"><td class="num">' + esc(dfr) +
         '</td><td class="num">' + esc(normalizeHeure(f.heure || t.heure) || "—") +
         '</td><td class="receipt">' + esc(f.receipt) +
-        '</td><td>' + esc(f.driver || "—") +
+        '</td><td>' + esc(t.driver || "—") +
         '</td><td class="plate">' + esc(f.plate || t.plate || "—") +
         '</td><td class="num">' + fmt(f.net) +
         '</td><td class="num"><b>' + fmt(t.net) + '</b></td>' +
@@ -2701,7 +2719,7 @@ function renderConfirmation(){
   }
   if (c.fileOnly.length)
     h += '<div class="confirmunmatched"><h3>Dans le fichier, sans ticket (' + c.fileOnly.length + ')</h3>' +
-      confirmMiniTable(c.fileOnly, "QTECONS fichier") + '</div>';
+      confirmMiniTable(c.fileOnly, "QTECONS fichier", true) + '</div>';
   if (c.ticketOnly.length)
     h += '<div class="confirmunmatched"><h3>Tickets du pont-bascule, sans fichier (' + c.ticketOnly.length + ')</h3>' +
       confirmMiniTable(c.ticketOnly, "Ticket (correct)") + '</div>';
