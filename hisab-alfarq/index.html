@@ -556,17 +556,8 @@ header,.topbar{background:linear-gradient(120deg,rgba(255,244,232,.6),rgba(255,2
       <h1>Calcul de l'écart <span style="font-size:.55em;background:#ffb000;color:#111;border-radius:8px;padding:2px 10px;vertical-align:middle">VERSION VP13</span></h1>
       <div class="sub">Unité de stockage Bouhzila — Tamila</div>
     </div>
-    <div class="actionbar"><div class="today" id="todayBox"></div><button type="button" id="suiviOpenBtn">🚛 Suivi des camions</button><button type="button" id="settingsToggleBtn" aria-expanded="false">⚙ Paramètres</button><button type="button" id="personnaliserBtn">🎛 Personnaliser</button><button type="button" id="confirmOpenBtn">Voir les différences</button><button type="button" class="primary phonebtn" id="phoneLoadBtn">📱 Charger les données du PC</button><label class="drop" id="dropZone" title="Importer un fichier PDF">📄 Importer PDF<input type="file" id="pdfInput" accept="application/pdf,.pdf" multiple></label></div>
+    <div class="actionbar"><div class="today" id="todayBox"></div><button type="button" id="suiviOpenBtn">🚛 Suivi des camions</button><button type="button" id="settingsToggleBtn" aria-expanded="false">⚙ Paramètres</button><button type="button" id="personnaliserBtn">🎛 Personnaliser</button><button type="button" class="primary phonebtn" id="phoneLoadBtn">📱 Charger les données du PC</button><label class="drop" id="dropZone" title="Importer un fichier PDF">📄 Importer PDF<input type="file" id="pdfInput" accept="application/pdf,.pdf" multiple></label></div>
   </header>
-  <section class="card" id="confirmMiniCard" title="Ouvrir Confirmation">
-    <h2>Confirmation</h2>
-    <div id="confirmMiniSummary">Déposez un PDF : comparaison avec les tickets du pont-bascule.</div>
-    <div class="msg" id="pdfMsg" role="status"></div>
-    <details class="raw" id="rawBox" hidden>
-      <summary>Texte extrait du fichier (aperçu)</summary>
-      <textarea id="rawText" readonly></textarea>
-    </details>
-  </section>
   </div>
 
   <section class="card" id="suiviCard" hidden style="border:3px solid #2e7d32;">
@@ -640,9 +631,14 @@ header,.topbar{background:linear-gradient(120deg,rgba(255,244,232,.6),rgba(255,2
     <div id="monthWrap" style="margin-top:10px;"></div>
   </section>
 
-  <section class="card" id="confirmCard">
+  <section class="card" id="confirmCard" hidden>
     <h2>Confirmation</h2>
     <p style="color:var(--muted);font-weight:600;margin:0 0 10px;">Comparaison du fichier PDF avec le ticket du pont-bascule — le ticket est la référence correcte. Seules les différences sont affichées.</p>
+    <div class="msg" id="pdfMsg" role="status"></div>
+    <details class="raw" id="rawBox" hidden>
+      <summary>Texte extrait du fichier (aperçu)</summary>
+      <textarea id="rawText" readonly></textarea>
+    </details>
     <div id="confirmWrap"></div>
     <div id="confirmDiagBar" hidden style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
       <button type="button" id="confirmDiagBtn">تشخيص المطابقة</button>
@@ -3032,9 +3028,10 @@ function init(){
 
   $("entryForm").addEventListener("submit", submitForm);
   function showSuiviPage(show){
-    ["confirmMiniCard","monthCard","confirmCard","listCard"].forEach(function(id){
+    ["monthCard","listCard"].forEach(function(id){
       if ($(id)) $(id).hidden = !!show;
     });
+    if ($("confirmCard")) $("confirmCard").hidden = true;
     if ($("suiviCard")) $("suiviCard").hidden = !show;
     if (show) renderSuivi();
     window.scrollTo({top:0,behavior:"smooth"});
@@ -3171,9 +3168,14 @@ function init(){
   /* Version 24 : boite Confirmation cliquable + depot PDF partout dans la fenetre */
   function openConfirmation(){
     var card = $("confirmCard");
-    if (card) card.scrollIntoView({ behavior:"smooth", block:"start" });
+    if (!card) return;
+    ["monthCard","listCard"].forEach(function(id){ if ($(id)) $(id).hidden = false; });
+    if ($("suiviCard")) $("suiviCard").hidden = true;
+    card.hidden = false;
+    document.querySelectorAll("#sideNav button[data-nav]").forEach(function(b){
+      b.classList.toggle("active", b.getAttribute("data-nav") === "confirm"); });
+    card.scrollIntoView({ behavior:"smooth", block:"start" });
   }
-  $("confirmOpenBtn").addEventListener("click", function(e){ e.stopPropagation(); openConfirmation(); });
   if ($("confirmDiagBtn")) $("confirmDiagBtn").addEventListener("click", function(){ showConfirmDiagnostic(); });
   /* VP13 diagnostic du nombre : jours et camions, PC et telephone,
      aucun nom ni poids, pour comparer PC et telephone. */
@@ -3223,10 +3225,6 @@ function init(){
     downloadBlob(new Blob([ta.value], { type:"text/plain;charset=utf-8" }),
       "diagnostic-confirmation-" + todayISO() + ".txt");
     toast("✓ تحميل تشخيص المطابقة");
-  });
-  $("confirmMiniCard").addEventListener("click", function(e){
-    if (e.target.closest("#dropZone, details, button")) return;
-    openConfirmation();
   });
   function dropDayOf(e){ var t = e.target.closest && e.target.closest("[data-dropday]"); return t ? t.getAttribute("data-dropday") : null; }
   ["dragenter", "dragover"].forEach(function(ev){
@@ -3515,7 +3513,7 @@ if (typeof module !== "undefined" && module.exports){
 <nav id="sideNav" aria-label="Sections">
   <div class="logo" title="DATA Unité Bouhzila">D</div>
   <button type="button" data-nav="home" class="active"><span class="ic">⌂</span>Jours</button>
-  <button type="button" data-nav="confirm"><span class="ic">✓</span>Confirmation</button>
+  <button type="button" data-nav="confirm" title="Confirmation" aria-label="Confirmation"><span class="ic">✓</span></button>
   <button type="button" data-nav="suivi"><span class="ic">🚛</span>Suivi</button>
   <button type="button" data-nav="perso" id="navPerso"><span class="ic">🎛</span>Personnaliser</button>
   <button type="button" data-nav="settings"><span class="ic">⚙</span>Paramètres</button>
@@ -3539,8 +3537,9 @@ if (typeof module !== "undefined" && module.exports){
       b.classList.toggle("active", b.getAttribute("data-nav") === name); });
   }
   function showHome(){
-    ["confirmMiniCard","monthCard","confirmCard","listCard"].forEach(function(id){
+    ["monthCard","listCard"].forEach(function(id){
       if ($(id)) $(id).hidden = false; });
+    if ($("confirmCard")) $("confirmCard").hidden = true;
     if ($("suiviCard")) $("suiviCard").hidden = true;
     if ($("personnaliserCard")) $("personnaliserCard").hidden = true;
     if ($("settingsCard")) $("settingsCard").hidden = true;
@@ -3549,7 +3548,8 @@ if (typeof module !== "undefined" && module.exports){
     setActive(name);
     if (name === "home"){ showHome(); window.scrollTo({top:0,behavior:"smooth"}); }
     else if (name === "confirm"){ showHome();
-      if ($("confirmCard")) $("confirmCard").scrollIntoView({behavior:"smooth",block:"start"}); }
+      if ($("confirmCard")){ $("confirmCard").hidden = false;
+        $("confirmCard").scrollIntoView({behavior:"smooth",block:"start"}); } }
     else if (name === "suivi"){ if ($("suiviOpenBtn")) $("suiviOpenBtn").click(); }
     else if (name === "perso"){ showHome(); if ($("personnaliserBtn")) $("personnaliserBtn").click(); }
     else if (name === "settings"){ showHome();
