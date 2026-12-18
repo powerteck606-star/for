@@ -509,6 +509,42 @@ img{max-width:100%;}
 .group20row td{background:#e8f5e9;font-weight:900;border-top:3px solid #2e7d32;border-bottom:3px solid #2e7d32}
 @media(max-width:700px){.group20row td{font-size:14px}}
 </style>
+
+<style id="glass-warm-theme">
+@media screen{
+:root{--radius:22px!important}
+body{background:linear-gradient(135deg,#f6d9c3 0%,#eec39f 28%,#d99a72 58%,#b96a4b 100%) fixed!important;min-height:100vh}
+body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;background:radial-gradient(600px 400px at 85% 8%,rgba(255,120,80,.45),transparent 60%),radial-gradient(700px 500px at 8% 90%,rgba(255,190,140,.5),transparent 60%),radial-gradient(500px 350px at 50% 55%,rgba(255,255,255,.25),transparent 65%)}
+header,.app-header,.topbar,nav{backdrop-filter:blur(16px) saturate(1.3);-webkit-backdrop-filter:blur(16px) saturate(1.3)}
+.card,.settings-card,.panel,.box,.modal,.dialog,.suivilist,.empty-box,.quintal-box,section{
+ background:linear-gradient(150deg,rgba(255,255,255,.55),rgba(255,235,220,.32))!important;
+ border:1px solid rgba(255,255,255,.65)!important;border-radius:26px!important;
+ box-shadow:0 18px 40px rgba(120,55,25,.25),inset 0 1px 0 rgba(255,255,255,.8)!important;
+ backdrop-filter:blur(16px) saturate(1.35);-webkit-backdrop-filter:blur(16px) saturate(1.35)}
+button,.btn,.btn-primary,.btn-save,.btn-ghost,.primary{border-radius:999px!important;box-shadow:0 8px 20px rgba(160,70,35,.28),inset 0 1px 0 rgba(255,255,255,.55)!important;transition:transform .15s,box-shadow .15s}
+button:hover,.btn:hover{transform:translateY(-1px)}
+.btn-primary,.btn-save,button.primary,.primary{background:linear-gradient(135deg,#ff7a59,#e64a35)!important;color:#fff!important;border:0!important}
+.btn-ghost,button:not(.btn-primary):not(.btn-save):not(.primary){background:linear-gradient(150deg,rgba(255,255,255,.75),rgba(255,230,215,.5))!important;border:1px solid rgba(255,255,255,.8)!important}
+input,select,textarea{background:rgba(255,252,248,.82)!important;border:1px solid rgba(210,140,100,.55)!important;border-radius:16px!important;box-shadow:inset 0 2px 6px rgba(140,75,40,.12)!important}
+input:focus,select:focus,textarea:focus{outline:2px solid rgba(240,100,60,.65)!important;outline-offset:1px}
+table{background:rgba(255,250,244,.55)!important;border-radius:20px;overflow:hidden;box-shadow:0 12px 30px rgba(120,55,25,.18)}
+th{background:linear-gradient(135deg,rgba(230,90,55,.92),rgba(200,60,40,.92))!important;color:#fff!important;border-color:rgba(255,255,255,.35)!important}
+td{border-color:rgba(200,140,105,.35)!important}
+tr:nth-child(even) td{background:rgba(255,240,228,.45)}
+h1,h2,h3,.page-title{letter-spacing:.2px}
+.num{font-variant-numeric:tabular-nums}
+::-webkit-scrollbar{width:10px;height:10px}::-webkit-scrollbar-thumb{background:rgba(210,110,70,.55);border-radius:99px}::-webkit-scrollbar-track{background:transparent}
+}
+</style>
+
+<style id="glass-warm-acct">
+@media screen{
+:root{--ink:#40251a!important;--muted:#7a5540!important;--line:rgba(210,140,100,.55)!important;--dark:#5a3220!important;--radius:22px!important}
+body{color:#40251a!important}
+header,.topbar{background:linear-gradient(120deg,rgba(255,244,232,.6),rgba(255,220,195,.4))!important;border-bottom:1px solid rgba(255,255,255,.65)!important;box-shadow:0 14px 34px rgba(120,55,25,.22)!important}
+.card{color:#40251a!important}
+}
+</style>
 </head>
 <body>
 <div id="splash" title="DATA ANALYSE by OAIC"><div class="puzzle"><div class="piece" style="left:0.00%;top:0.00%;background-position:0.00% 0.00%;animation-delay:0.220s;--dx:-113px;--dy:-66px;--rot:-25deg"></div><div class="piece" style="left:19.85%;top:0.00%;background-position:25.00% 0.00%;animation-delay:0.605s;--dx:93px;--dy:62px;--rot:-16deg"></div><div class="piece" style="left:39.70%;top:0.00%;background-position:50.00% 0.00%;animation-delay:0.770s;--dx:132px;--dy:-123px;--rot:28deg"></div><div class="piece" style="left:59.55%;top:0.00%;background-position:75.00% 0.00%;animation-delay:0.495s;--dx:-95px;--dy:72px;--rot:-20deg"></div><div class="piece" style="left:79.40%;top:0.00%;background-position:100.00% 0.00%;animation-delay:1.210s;--dx:53px;--dy:62px;--rot:26deg"></div><div class="piece" style="left:0.00%;top:19.85%;background-position:0.00% 25.00%;animation-delay:0.825s;--dx:125px;--dy:139px;--rot:-11deg"></div><div class="piece" style="left:19.85%;top:19.85%;background-position:25.00% 25.00%;animation-delay:0.935s;--dx:-68px;--dy:110px;--rot:21deg"></div><div class="piece" style="left:39.70%;top:19.85%;background-position:50.00% 25.00%;animation-delay:0.550s;--dx:-149px;--dy:-150px;--rot:21deg"></div><div class="piece" style="left:59.55%;top:19.85%;background-position:75.00% 25.00%;animation-delay:0.330s;--dx:90px;--dy:-124px;--rot:23deg"></div><div class="piece" style="left:79.40%;top:19.85%;background-position:100.00% 25.00%;animation-delay:1.045s;--dx:127px;--dy:69px;--rot:14deg"></div><div class="piece" style="left:0.00%;top:39.70%;background-position:0.00% 50.00%;animation-delay:1.265s;--dx:122px;--dy:-131px;--rot:-15deg"></div><div class="piece" style="left:19.85%;top:39.70%;background-position:25.00% 50.00%;animation-delay:0.275s;--dx:-70px;--dy:133px;--rot:26deg"></div><div class="piece" style="left:39.70%;top:39.70%;background-position:50.00% 50.00%;animation-delay:0.715s;--dx:123px;--dy:148px;--rot:-22deg"></div><div class="piece" style="left:59.55%;top:39.70%;background-position:75.00% 50.00%;animation-delay:0.880s;--dx:55px;--dy:-53px;--rot:-8deg"></div><div class="piece" style="left:79.40%;top:39.70%;background-position:100.00% 50.00%;animation-delay:0.385s;--dx:97px;--dy:-132px;--rot:24deg"></div><div class="piece" style="left:0.00%;top:59.55%;background-position:0.00% 75.00%;animation-delay:0.110s;--dx:62px;--dy:124px;--rot:-23deg"></div><div class="piece" style="left:19.85%;top:59.55%;background-position:25.00% 75.00%;animation-delay:0.990s;--dx:-77px;--dy:-137px;--rot:-15deg"></div><div class="piece" style="left:39.70%;top:59.55%;background-position:50.00% 75.00%;animation-delay:1.320s;--dx:54px;--dy:118px;--rot:9deg"></div><div class="piece" style="left:59.55%;top:59.55%;background-position:75.00% 75.00%;animation-delay:0.000s;--dx:128px;--dy:-145px;--rot:20deg"></div><div class="piece" style="left:79.40%;top:59.55%;background-position:100.00% 75.00%;animation-delay:0.440s;--dx:61px;--dy:-109px;--rot:11deg"></div><div class="piece" style="left:0.00%;top:79.40%;background-position:0.00% 100.00%;animation-delay:0.055s;--dx:-58px;--dy:-66px;--rot:-26deg"></div><div class="piece" style="left:19.85%;top:79.40%;background-position:25.00% 100.00%;animation-delay:1.100s;--dx:-67px;--dy:-83px;--rot:14deg"></div><div class="piece" style="left:39.70%;top:79.40%;background-position:50.00% 100.00%;animation-delay:0.165s;--dx:-122px;--dy:149px;--rot:-10deg"></div><div class="piece" style="left:59.55%;top:79.40%;background-position:75.00% 100.00%;animation-delay:0.660s;--dx:-99px;--dy:-144px;--rot:28deg"></div><div class="piece" style="left:79.40%;top:79.40%;background-position:100.00% 100.00%;animation-delay:1.155s;--dx:-65px;--dy:-61px;--rot:-20deg"></div></div></div>
