@@ -903,10 +903,14 @@ function workDayOf(e){
   var mins = heureMins(e.heure);
   if (mins < 0) return e.date;
   var start = heureMins(workStart), end = heureMins(workEnd);
-  if (end <= start){ /* jour de travail traverse minuit, ex. 08:00-02:00 */
+  if (end <= start){ /* jour de travail traverse minuit, ex. 08:00-01:00 */
     if (mins >= start) return e.date;
-    if (mins <= end) return shiftISODate(e.date, -1); /* 01:30 le 16 -> 15 */
-    return e.date; /* apres l'heure fin, avant le debut : jour courant */
+    /* VP13 fix comptage : 00:30 comme 03:00 ou 07:59, avant le
+       debut 08:00, appartiennent au jour de travail precedent
+       (regle 08:00-01:00, nuit apres minuit = jour precedent).
+       Avant, 01:01-07:59 tombait dans le jour courant sur une
+       ligne sans fileDate/workDate, d'ou un compte different. */
+    return shiftISODate(e.date, -1);
   }
   return mins < start ? shiftISODate(e.date, -1) : e.date;
 }
@@ -992,6 +996,7 @@ function loadEntries(){
         plate:normalizePlate(e.plate || ""), driver:exactDriver(e.driver),
         announced:parseNum(e.announced), net:parseNum(e.net), created:e.created || 0 };
     });
+  entries = dedupeEntries(entries);
 }
 function saveEntries(){
   try { localStorage.setItem(STORE_KEY, JSON.stringify(entries)); schedulePhoneSync(); return true; }
@@ -2111,8 +2116,8 @@ function removeDeletedSuivi(plate){ var k = plateKey(plate);
 function syncPayload(){
   var st = {};
   try { st = JSON.parse(localStorage.getItem("hisab-alfarq-settings-v1") || "{}"); } catch(e) {}
-  return { app:"hisab-alfarq", version:43, exportedAt:new Date().toISOString(),
-    entries:entries, pdfConfirmRows:pdfConfirmRows,
+  return { app:"hisab-alfarq", version:44, exportedAt:new Date().toISOString(),
+    entries:dedupeEntries(entries), pdfConfirmRows:pdfConfirmRows,
     liaisonRecords:liaisonRecords, suiviTrucks:suiviTrucks, deletedKeys:deletedKeys(), deletedSuivi:deletedSuivi(), settings:st,
     workStart:(typeof workStart!=="undefined"?workStart:"08:00"),
     workEnd:(typeof workEnd!=="undefined"?workEnd:"01:00") };
@@ -2153,6 +2158,74 @@ function dedupeSyncRows(rows){
   });
   return out;
 }
+/* VP13 fix comptage PC/telephone : le meme camion peut exister en
+   deux lignes presque identiques - ligne du fichier PDF (date du
+   fichier, net du fichier) et ligne du ticket liaison (jour de
+   travail, net du ticket), ou le meme bon importe sur deux PC dont
+   un a deja le net corrige par le ticket. L'ancienne cle
+   (bon+date+plaque+annonce+net) gardait les deux variantes : le
+   telephone comptait un camion de plus, parfois dans un autre jour
+   (00:30 : date fichier le lendemain, jour de travail la veille).
+   On reconnait maintenant UN camion : meme bon, meme annonce,
+   meme plaque (si presente des deux cotes), dates a un jour pres.
+   Fusion : date du fichier pour le jour, net du ticket (reference),
+   heure/saisie conservees. Utilise a l'identique au chargement PC,
+   a l'envoi et a la reception telephone : meme compte partout. */
+function sameCanonEntry(a, b){
+  if (!a || !b) return false;
+  var ra = bonKey(a.receipt), rb = bonKey(b.receipt);
+  var aa = parseNum(a.announced), ab = parseNum(b.announced);
+  if (!ra || ra !== rb || !(aa > 0) || Math.abs(aa - ab) > 0.004)
+    return syncRowKey(a) === syncRowKey(b) && !!syncRowKey(a).replace(/\|/g, "");
+  var pa = plateKey(a.plate || ""), pb = plateKey(b.plate || "");
+  if (pa && pb && pa !== pb) return false;
+  var da = isoDayNum(a.date), db = isoDayNum(b.date);
+  if (isFinite(da) && isFinite(db)) return Math.abs(da - db) <= 1;
+  return a.date === b.date;
+}
+function mergeCanonEntry(cur, r){
+  var fileRow = cur.fileDate ? cur : (r.fileDate ? r : null);
+  var ticketRow = (r.workDate || r.ticketDate) ? r :
+                  ((cur.workDate || cur.ticketDate) ? cur : null);
+  var out = {};
+  [cur, r].forEach(function(x){ Object.keys(x).forEach(function(k){
+    if (out[k] == null || out[k] === "" || out[k] === false) out[k] = x[k]; }); });
+  if (fileRow){ out.date = fileRow.date; out.fileDate = true; out.workDate = false;
+    out.receipt = fileRow.receipt; }
+  else if (ticketRow){ out.date = ticketRow.date; }
+  if (ticketRow){
+    out.net = ticketRow.net;
+    out.ticketDate = ticketRow.ticketDate || ticketRow.date || out.ticketDate || "";
+    out.ticketHeure = normalizeHeure(ticketRow.ticketHeure) ||
+                      normalizeHeure(ticketRow.heure) || out.ticketHeure || "";
+  }
+  out.heure = normalizeHeure((fileRow && fileRow.heure) || cur.heure || r.heure) ||
+              normalizeHeure(out.ticketHeure);
+  out.driver = exactDriver(cur.driver) || exactDriver(r.driver);
+  out.plate = normalizePlate(cur.plate || r.plate || "");
+  out.announced = round2(parseNum(cur.announced) || parseNum(r.announced));
+  out.net = round2(parseNum(out.net));
+  out.created = Math.min(cur.created || Infinity, r.created || Infinity);
+  if (!isFinite(out.created)) out.created = 0;
+  return out;
+}
+function dedupeEntries(rows, tomb){
+  var out = [], banned = [];
+  (rows || []).forEach(function(r){
+    if (!r || !r.date) return;
+    if (tomb && tomb[syncRowKey(r)]){
+      banned.push(r);
+      out = out.filter(function(x){ return !sameCanonEntry(x, r); });
+      return;
+    }
+    if (banned.some(function(b){ return sameCanonEntry(b, r); })) return;
+    for (var i = 0; i < out.length; i++){
+      if (sameCanonEntry(out[i], r)){ out[i] = mergeCanonEntry(out[i], r); return; }
+    }
+    out.push(r);
+  });
+  return out;
+}
 function syncSignature(data){
   /* VP13 fix : on compare le CONTENU, pas seulement l'heure d'envoi.
      Un PC a l'horloge en retard, ou un envoi plus ancien mais
@@ -2171,8 +2244,10 @@ function applySyncData(data, silent){
     var tomb = {};
     (Array.isArray(data.deletedKeys) ? data.deletedKeys : []).concat(deletedKeys())
       .forEach(function(k){ tomb[k] = true; addDeletedKey(k); });
-    entries = dedupeSyncRows(data.entries).filter(function(r){ return !tomb[syncRowKey(r)]; });
+    if (typeof setWorkHours === "function" && data.workStart) setWorkHours(data.workStart, data.workEnd);
+    entries = dedupeEntries(data.entries, tomb);
     saveEntries(); loadEntries();
+    if (typeof repairFileDates === "function") repairFileDates();
     pdfConfirmRows = dedupeSyncRows(Array.isArray(data.pdfConfirmRows) ? data.pdfConfirmRows : []).filter(function(r){ return !tomb[syncRowKey(r)]; });
     liaisonRecords = dedupeSyncRows(Array.isArray(data.liaisonRecords) ? data.liaisonRecords : []).filter(function(r){ return !tomb[syncRowKey(r)]; });
     saveConfirmState(); loadConfirmState();
@@ -2186,7 +2261,6 @@ function applySyncData(data, silent){
     if (data.settings) try { localStorage.setItem("hisab-alfarq-settings-v1", JSON.stringify(data.settings)); } catch(e) {}
     if (data.exportedAt) try { localStorage.setItem(SYNC_STAMP_KEY, data.exportedAt); } catch(e) {}
     try { localStorage.setItem(SYNC_STAMP_KEY + ".sig", sig); } catch(e) {}
-    if (typeof setWorkHours === "function" && data.workStart) setWorkHours(data.workStart, data.workEnd);
     renderAll();
   } finally { syncApplying = false; }
   if (!silent) toast("✓ Données du PC chargées : " + entries.length + " camion(s)");
@@ -3261,7 +3335,8 @@ if (typeof module !== "undefined" && module.exports){
     confirmPairCostParts:confirmPairCostParts, buildConfirmDiagnostic:buildConfirmDiagnostic,
     workDayOf:workDayOf, normalizeHeure:normalizeHeure, sortEntries:sortEntries,
     setWorkHours:setWorkHours, inDisplayRange:inDisplayRange, sortDisplayRange:sortDisplayRange,
-    entryAbsMins:entryAbsMins, syncPayload:syncPayload };
+    entryAbsMins:entryAbsMins, syncPayload:syncPayload, dedupeEntries:dedupeEntries,
+    sameCanonEntry:sameCanonEntry, applySyncData:applySyncData };
 }
 
 </script>
