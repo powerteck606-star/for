@@ -3429,5 +3429,219 @@ if (typeof module !== "undefined" && module.exports){
 </script>
 <script>if("serviceWorker" in navigator&&location.protocol==="https:"){window.addEventListener("load",function(){navigator.serviceWorker.register("sw.js").catch(function(){});});}</script>
 <script>(function(){var sp=document.getElementById('splash');if(!sp)return;function hide(){sp.classList.add('hide');setTimeout(function(){sp.remove();},500);}sp.addEventListener('click',hide);setTimeout(hide,3050);})();</script>
+<!-- VP13 dark glass dashboard (2026-12-19) : sidebar, buttons, day window. Screen only, print untouched. -->
+<style id="dark-glass-v7">
+@media screen{
+  html{background:#17100b}
+  body{background:
+    radial-gradient(900px 520px at 85% -10%,rgba(255,166,88,.34),transparent 60%),
+    radial-gradient(760px 560px at -10% 30%,rgba(146,64,14,.42),transparent 62%),
+    radial-gradient(700px 700px at 55% 115%,rgba(120,53,15,.36),transparent 60%),
+    linear-gradient(145deg,#241610 0%,#17100b 55%,#100a07 100%) fixed !important;
+    color:#fff7ed !important;font-family:"Segoe UI",system-ui,Arial,sans-serif}
+  .wrap{margin-left:104px !important;max-width:1500px}
+  .card,header.top,.day,.suivilist,.modal,.diffbox,.workdaybox,.syncbox,#hotspotBox,#githubBox,#dropboxBox{
+    background:linear-gradient(150deg,rgba(255,237,213,.14),rgba(67,36,18,.42) 55%,rgba(20,12,8,.55)) !important;
+    border:1px solid rgba(255,214,170,.28) !important;border-radius:26px !important;
+    box-shadow:0 22px 48px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.16) !important;
+    backdrop-filter:blur(16px) saturate(1.25);-webkit-backdrop-filter:blur(16px) saturate(1.25);color:#fff7ed !important}
+  h1,h2,h3,h4,.dtitle,.caltitle,.today{color:#fff7ed !important}
+  .sub,p,label,.wdnote{color:#f3d9bd !important}
+  button,.drop,input[type="file"]::file-selector-button{
+    border-radius:999px !important;border:1px solid rgba(255,214,170,.35) !important;
+    background:linear-gradient(150deg,rgba(255,237,213,.18),rgba(67,36,18,.45)) !important;color:#fff7ed !important;
+    padding:9px 16px !important;font-weight:800 !important;box-shadow:0 8px 20px rgba(0,0,0,.32),inset 0 1px 0 rgba(255,255,255,.18) !important;
+    cursor:pointer;transition:transform .15s,filter .15s}
+  button:hover,.drop:hover{filter:brightness(1.18);transform:translateY(-1px)}
+  button.primary,.filterbar button.active,#suiviAddBtn{
+    background:linear-gradient(145deg,#ffcf9e,#ffb26b 55%,#ff9d4d) !important;color:#2a1608 !important;border-color:rgba(255,255,255,.45) !important}
+  button.danger{background:linear-gradient(145deg,#fca5a5,#ef4444) !important;color:#fff !important}
+  input,select,textarea{background:rgba(20,12,8,.62) !important;color:#fff7ed !important;
+    border:1px solid rgba(255,214,170,.35) !important;border-radius:16px !important;padding:9px 12px !important}
+  input::placeholder,textarea::placeholder{color:#c9a37e !important}
+  table{background:transparent !important;color:#fff7ed !important;border-collapse:separate;border-spacing:0}
+  th{background:rgba(255,178,107,.22) !important;color:#ffe9d2 !important;border-color:rgba(255,214,170,.22) !important;padding:10px !important}
+  td{border-color:rgba(255,214,170,.16) !important;color:#fff7ed !important;padding:9px 10px !important}
+  tbody tr:nth-child(even){background:rgba(255,237,213,.05) !important}
+  tbody tr:hover{background:rgba(255,178,107,.13) !important}
+  .group20row td{background:rgba(74,222,128,.16) !important;font-weight:900}
+  .num,.ccount,.cecart,.val{font-variant-numeric:tabular-nums}
+  .totals .chip,.chip{background:rgba(255,237,213,.13) !important;border:1px solid rgba(255,214,170,.3) !important;
+    color:#fff7ed !important;border-radius:999px !important;padding:5px 12px !important}
+  .daterow,.calday{background:linear-gradient(150deg,rgba(255,237,213,.13),rgba(67,36,18,.4)) !important;
+    border:1px solid rgba(255,214,170,.26) !important;border-radius:22px !important;color:#fff7ed !important;
+    box-shadow:0 14px 30px rgba(0,0,0,.35) !important;cursor:pointer}
+  .daterow:hover,.calday.has:hover{filter:brightness(1.22)}
+  .calday.today{outline:2px solid #ffb26b !important}
+  .dnum{font-size:1.35em;font-weight:900}
+  .short{color:#fca5a5 !important}.extra{color:#86efac !important}.equal{color:#fff7ed !important}
+  .toast{background:linear-gradient(145deg,#ffcf9e,#ffb26b) !important;color:#2a1608 !important;border-radius:999px !important;font-weight:900}
+  a{color:#ffcf9e}
+  /* sidebar */
+  #sideNav{position:fixed;left:16px;top:50%;transform:translateY(-50%);z-index:900;
+    display:flex;flex-direction:column;gap:10px;padding:14px 10px;border-radius:30px;
+    background:linear-gradient(165deg,rgba(255,237,213,.16),rgba(30,18,11,.72));
+    border:1px solid rgba(255,214,170,.3);box-shadow:0 24px 50px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.18);
+    backdrop-filter:blur(18px) saturate(1.3);-webkit-backdrop-filter:blur(18px) saturate(1.3)}
+  #sideNav .logo{width:52px;height:52px;border-radius:18px;display:grid;place-items:center;font-size:24px;
+    background:linear-gradient(145deg,#ffcf9e,#ff9d4d);color:#2a1608;font-weight:900;margin:0 auto 4px}
+  #sideNav button{width:64px;min-height:58px;padding:7px 2px !important;border-radius:20px !important;
+    display:flex;flex-direction:column;align-items:center;gap:2px;font-size:10.5px;line-height:1.15;background:transparent !important;
+    border-color:transparent !important;box-shadow:none !important;color:#f3d9bd !important}
+  #sideNav button .ic{font-size:22px;line-height:1}
+  #sideNav button:hover{background:rgba(255,237,213,.14) !important}
+  #sideNav button.active{background:linear-gradient(145deg,#ffcf9e,#ffb26b) !important;color:#2a1608 !important}
+  /* day window */
+  #dayModal{position:fixed;inset:0;z-index:1000;display:none;align-items:center;justify-content:center;
+    background:rgba(10,6,4,.66);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);padding:18px}
+  #dayModal.open{display:flex}
+  #dayModal .sheet{width:min(1180px,100%);max-height:92vh;overflow:auto;border-radius:30px;padding:24px;
+    background:linear-gradient(155deg,rgba(255,237,213,.17),rgba(52,29,15,.88) 55%,rgba(22,13,9,.94));
+    border:1px solid rgba(255,214,170,.35);box-shadow:0 34px 80px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,255,255,.2);color:#fff7ed}
+  #dayModal .sheethead{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin-bottom:14px}
+  #dayModal .sheethead h2{margin:0;font-size:30px}
+  #dayModal .sheetbtns{display:flex;flex-wrap:wrap;gap:8px}
+  @media (max-width:760px){
+    .wrap{margin-left:0 !important;padding-bottom:104px !important}
+    #sideNav{left:10px;right:10px;top:auto;bottom:10px;transform:none;flex-direction:row;justify-content:space-around;padding:8px 6px;border-radius:26px}
+    #sideNav .logo{display:none}
+    #sideNav button{width:auto;flex:1;min-height:52px;font-size:9.5px}
+    #dayModal{padding:8px}#dayModal .sheet{padding:16px;max-height:94vh}
+    #dayModal .sheethead h2{font-size:22px}
+  }
+}
+@media print{#sideNav,#dayModal{display:none !important}}
+</style>
+<nav id="sideNav" aria-label="Sections">
+  <div class="logo" title="DATA Unité Bouhzila">D</div>
+  <button type="button" data-nav="home" class="active"><span class="ic">⌂</span>Jours</button>
+  <button type="button" data-nav="confirm"><span class="ic">✓</span>Confirmation</button>
+  <button type="button" data-nav="suivi"><span class="ic">🚛</span>Suivi</button>
+  <button type="button" data-nav="perso" id="navPerso"><span class="ic">🎛</span>Personnaliser</button>
+  <button type="button" data-nav="settings"><span class="ic">⚙</span>Paramètres</button>
+</nav>
+<div id="dayModal" role="dialog" aria-modal="true" aria-label="Jour">
+  <div class="sheet">
+    <div class="sheethead">
+      <h2 id="dayModalTitle"></h2>
+      <div class="sheetbtns" id="dayModalBtns"></div>
+    </div>
+    <div id="dayModalTotals" style="margin-bottom:12px"></div>
+    <div id="dayModalBody"></div>
+  </div>
+</div>
+<script>
+(function(){
+  function $(id){ return document.getElementById(id); }
+  var modalDate = null, modalCount = -1;
+  function setActive(name){
+    document.querySelectorAll("#sideNav button[data-nav]").forEach(function(b){
+      b.classList.toggle("active", b.getAttribute("data-nav") === name); });
+  }
+  function showHome(){
+    ["confirmMiniCard","monthCard","confirmCard","listCard"].forEach(function(id){
+      if ($(id)) $(id).hidden = false; });
+    if ($("suiviCard")) $("suiviCard").hidden = true;
+    if ($("personnaliserCard")) $("personnaliserCard").hidden = true;
+    if ($("settingsCard")) $("settingsCard").hidden = true;
+  }
+  function nav(name){
+    setActive(name);
+    if (name === "home"){ showHome(); window.scrollTo({top:0,behavior:"smooth"}); }
+    else if (name === "confirm"){ showHome();
+      if ($("confirmCard")) $("confirmCard").scrollIntoView({behavior:"smooth",block:"start"}); }
+    else if (name === "suivi"){ if ($("suiviOpenBtn")) $("suiviOpenBtn").click(); }
+    else if (name === "perso"){ showHome(); if ($("personnaliserBtn")) $("personnaliserBtn").click(); }
+    else if (name === "settings"){ showHome();
+      if ($("settingsCard") && $("settingsCard").hidden && $("settingsToggleBtn")) $("settingsToggleBtn").click();
+      else if ($("settingsCard")) $("settingsCard").scrollIntoView({behavior:"smooth",block:"start"}); }
+  }
+  document.querySelectorAll("#sideNav button[data-nav]").forEach(function(b){
+    b.addEventListener("click", function(){ nav(b.getAttribute("data-nav")); });
+  });
+  if (typeof suiviEditable === "function" && !suiviEditable() && $("navPerso"))
+    $("navPerso").style.display = "none"; /* Personnaliser : PC uniquement, comme avant */
+
+  function dayList(date){
+    return sortEntries(entries.filter(function(e){ return workDayOf(e) === date; }));
+  }
+  function renderDayModal(){
+    if (!modalDate) return;
+    var list = dayList(modalDate), t = totalsOf(list);
+    modalCount = list.length;
+    $("dayModalTitle").textContent = dateDisplay(modalDate) + "  ·  " + modalDate;
+    $("dayModalTotals").innerHTML = '<span class="totals">' + totalsChips(t, list.length, 'data-chipday="' + modalDate + '"') + "</span>";
+    $("dayModalBtns").innerHTML =
+      '<button type="button" data-mact="print">Imprimer le jour</button>' +
+      '<button type="button" data-mact="excel">Excel du jour</button>' +
+      ((typeof suiviEditable === "function" && suiviEditable())
+        ? '<button type="button" data-mact="pdf20">⬇ PDF total par 20</button>' : "") +
+      '<button type="button" class="primary" data-mact="close">✕ Fermer</button>';
+    $("dayModalBody").innerHTML = list.length
+      ? '<table class="resp"><thead><tr><th></th><th>Date</th><th>Heure</th><th class="col-bon">N° Bon</th>' +
+        '<th class="col-driver">Chauffeur</th><th>Immatriculation</th><th>QTEANN</th><th>QTECONS</th><th>Écart</th><th>État</th></tr></thead><tbody>' +
+        rowsWithGroup20(list) + "</tbody></table>"
+      : '<div class="empty">Aucun camion ce jour.</div>';
+  }
+  function openDay(date){
+    modalDate = date; renderDayModal();
+    $("dayModal").classList.add("open");
+    document.body.style.overflow = "hidden";
+  }
+  function closeDay(){
+    modalDate = null; modalCount = -1;
+    $("dayModal").classList.remove("open");
+    document.body.style.overflow = "";
+  }
+  /* Clic sur un jour (calendrier ou liste des jours) : fenetre independante.
+     Capture avant les anciens gestionnaires ; les chips de filtre gardent
+     leur comportement, et le depot PDF sur un jour n'est pas touche. */
+  document.addEventListener("click", function(ev){
+    if (ev.target.closest && ev.target.closest("#dayModal")) return;
+    if (ev.target.closest && ev.target.closest("[data-chipfilter]")) return;
+    var t = ev.target.closest && ev.target.closest("[data-day],[data-openday]");
+    if (!t) return;
+    var date = t.getAttribute("data-day") || t.getAttribute("data-openday");
+    if (!date) return;
+    ev.preventDefault(); ev.stopPropagation();
+    openDay(date);
+  }, true);
+  document.addEventListener("keydown", function(ev){
+    if (ev.key === "Escape" && modalDate){ closeDay(); return; }
+    if ((ev.key === "Enter" || ev.key === " ") && ev.target.closest){
+      var t = ev.target.closest("[data-openday]");
+      if (t){ ev.preventDefault(); openDay(t.getAttribute("data-openday")); }
+    }
+  });
+  $("dayModal").addEventListener("click", function(ev){
+    if (ev.target === $("dayModal")){ closeDay(); return; }
+    var chip = ev.target.closest && ev.target.closest("[data-chipfilter]");
+    if (chip){ var d = modalDate; closeDay(); statusFilter = chip.getAttribute("data-chipfilter");
+      displayRange = null; focusDay = d; focusMonth = null; renderDays(); renderMonth();
+      if ($("listCard")) $("listCard").scrollIntoView({behavior:"smooth",block:"start"}); return; }
+    var mb = ev.target.closest && ev.target.closest("button[data-mact]");
+    if (mb){
+      var act = mb.getAttribute("data-mact");
+      if (act === "close") closeDay();
+      else if (act === "print") printDay(modalDate);
+      else if (act === "excel") excelDay(modalDate);
+      else if (act === "pdf20") downloadGroup20Pdf(modalDate);
+      return;
+    }
+    var btn = ev.target.closest && ev.target.closest("button[data-act]");
+    if (!btn) return;
+    var a = btn.getAttribute("data-act");
+    if (a === "edit"){ closeDay(); startEdit(btn.getAttribute("data-id")); }
+    else if (a === "del"){ deleteEntry(btn.getAttribute("data-id")); }
+  });
+  /* Si un camion est supprime/modifie pendant que la fenetre est ouverte,
+     elle se rafraichit toute seule. */
+  setInterval(function(){
+    if (modalDate && dayList(modalDate).length !== modalCount) renderDayModal();
+  }, 700);
+  window.__openDayWindow = openDay;
+})();
+</script>
+
 </body>
 </html>
