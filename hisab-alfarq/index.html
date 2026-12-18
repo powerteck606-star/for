@@ -649,7 +649,9 @@ img{max-width:100%;}
       <button type="button" id="setBackupBtn">Sauvegarde JSON</button>
       <button type="button" id="setRestoreBtn">Restaurer JSON</button>
       <button type="button" class="danger" id="clearDataBtn">Effacer toutes les données</button>
+      <button type="button" id="countDiagBtn">تشخيص العدد</button>
     </div>
+    <textarea id="countDiagText" hidden readonly rows="14" dir="ltr" style="width:100%;margin-top:8px;font-family:monospace;font-size:13px;white-space:pre;"></textarea>
     <div class="workdaybox" id="workDayBox">
       <span>Afficher :</span>
       <label>Date <input type="date" id="dispDate" aria-label="Date à afficher"></label>
@@ -3137,6 +3139,37 @@ function init(){
   }
   $("confirmOpenBtn").addEventListener("click", function(e){ e.stopPropagation(); openConfirmation(); });
   if ($("confirmDiagBtn")) $("confirmDiagBtn").addEventListener("click", function(){ showConfirmDiagnostic(); });
+  /* VP13 diagnostic du nombre : jours et camions, PC et telephone,
+     aucun nom ni poids, pour comparer PC et telephone. */
+  function buildCountDiagnostic(){
+    var byDay = {}, total = 0;
+    entries.forEach(function(e){
+      var wd = workDayOf(e) || "(sans date)";
+      byDay[wd] = (byDay[wd] || 0) + 1; total++;
+    });
+    var dates = Object.keys(byDay).sort();
+    var lines = ["Diagnostic du nombre — DATA Unité Bouhzila",
+      "Version : VERSION VP13",
+      "Appareil : " + (suiviEditable() ? "PC" : "Téléphone"),
+      "Jour de travail : " + workStart + " - " + workEnd,
+      "--------------------------------"];
+    dates.forEach(function(d){ lines.push(d + " : " + byDay[d] + " camions"); });
+    lines.push("--------------------------------");
+    lines.push("Total jours : " + dates.length);
+    lines.push("Total camions : " + total);
+    return lines.join("\n");
+  }
+  if ($("countDiagBtn")) $("countDiagBtn").addEventListener("click", function(){
+    var ta = $("countDiagText"); if (!ta) return;
+    ta.value = buildCountDiagnostic();
+    ta.hidden = false; ta.focus(); ta.select();
+    var done = function(){ toast("✓ تشخيص العدد منسوخ — الصقه وأرسله"); };
+    if (navigator.clipboard && navigator.clipboard.writeText)
+      navigator.clipboard.writeText(ta.value).then(done, function(){
+        try { document.execCommand("copy"); done(); } catch(e) {}
+      });
+    else { try { document.execCommand("copy"); done(); } catch(e) {} }
+  });
   if ($("confirmDiagCopyBtn")) $("confirmDiagCopyBtn").addEventListener("click", function(){
     var ta = $("confirmDiagText"); if (!ta) return;
     if (!ta.value) showConfirmDiagnostic();
