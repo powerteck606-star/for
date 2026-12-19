@@ -1205,10 +1205,10 @@ function group20PdfText(date, list){
     text(cols[4]+6,y,11,false,fmtSigned(g.diff));
     y -= 24;
   });
-  lines.push("0.08 0.33 0.18 rg 50 " + (y-6) + " 495 24 re f 1 1 1 rg");
-  text(cols[0]+6,y,11,true,"TOTAL GENERAL"); text(cols[1]+6,y,11,true,String(grand.count));
-  text(cols[2]+6,y,11,true,fmt(grand.announced)); text(cols[3]+6,y,11,true,fmt(grand.net));
-  text(cols[4]+6,y,11,true,fmtSigned(grand.diff)); lines.push("0 g");
+  lines.push("1 1 1 rg 50 " + (y-6) + " 495 24 re f 0 g");
+  function centerText(i,str){ var w=cols[i+1]-cols[i]; text(cols[i]+Math.max(0,(w-str.length*8.4)/2),y,14,true,str); }
+  centerText(1,String(grand.count)); centerText(2,fmt(grand.announced));
+  centerText(3,fmt(grand.net)); centerText(4,fmtSigned(grand.diff));
   var stream = lines.join("\n");
   var objs = ["<< /Type /Catalog /Pages 2 0 R >>",
     "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
@@ -1250,7 +1250,7 @@ function downloadGroup20Excel(date){
       [round2(g.announced),"num"], [round2(g.net),"num"], [round2(g.diff),"num"]]);
   });
   var grand = totalsOf(list);
-  rows.push([["TOTAL GÉNÉRAL","tot"],[grand.count,"tot"],[round2(grand.announced),"tot"],
+  rows.push([["","tot"],[grand.count,"tot"],[round2(grand.announced),"tot"],
     [round2(grand.net),"tot"],[round2(grand.diff),"tot"]]);
   downloadExcel([xlsSheet("Total par 20 " + date, rows)],
     "total-par-20-camions-" + date + ".xls");
@@ -1267,18 +1267,34 @@ function renderPersonnaliser(){
     h += '<tr><td>Camions ' + g.from + ' à ' + g.to + '</td><td>' + g.count + '</td><td>' +
       fmt(g.announced) + '</td><td>' + fmt(g.net) + '</td><td>' + fmtSigned(g.diff) + '</td></tr>';
   });
-  h += '<tr class="group20row"><td>TOTAL GÉNÉRAL</td><td>' + grand.count + '</td><td>' +
-    fmt(grand.announced) + '</td><td>' + fmt(grand.net) + '</td><td>' + fmtSigned(grand.diff) + '</td></tr>';
-  wrap.innerHTML = h + '</tbody></table>';
+  h += '</tbody><tfoot><tr class="grandtotal"><td data-l=""></td>' +
+    '<td data-l="Camions" class="num">' + grand.count + '</td>' +
+    '<td data-l="QTEANN" class="num">' + fmt(grand.announced) + '</td>' +
+    '<td data-l="QTECONS" class="num">' + fmt(grand.net) + '</td>' +
+    '<td data-l="Écart" class="num">' + fmtSigned(grand.diff) + '</td></tr></tfoot>';
+  wrap.innerHTML = h + '</table>';
 }
 function group20Row(list, from, to){
   var t = totalsOf(list);
   var cols = suiviEditable() ? 11 : 10;
-  return '<tr class="group20row"><td colspan="' + (cols - 4) + '">Total camions ' + from + ' à ' + to +
+  return '<tr class="group20row"><td colspan="' + (cols - 4) + '">Camions ' + from + ' à ' + to +
     ' (' + t.count + (t.count === 1 ? ' camion' : ' camions') + ')</td>' +
     '<td data-l="QTEANN" class="num">' + fmt(t.announced) + '</td>' +
     '<td data-l="QTECONS" class="num">' + fmt(t.net) + '</td>' +
     '<td data-l="Écart" class="num">' + fmtSigned(t.diff) + '</td><td></td></tr>';
+}
+/* VP13 : ligne de total fixe en bas de chaque tableau, chaque total
+   exactement sous sa colonne (QTEANN / QTECONS / Ecart signe). */
+function dayTotalsFoot(list){
+  var t = totalsOf(list), st = statusOf(t.diff);
+  return '<tfoot><tr class="grandtotal">' +
+    '<td data-l="Camions" class="num">' + t.count + '</td>' +
+    '<td colspan="5" data-l="Camions">' + t.count + (t.count === 1 ? ' camion' : ' camions') + '</td>' +
+    '<td data-l="QTEANN" class="num">' + fmt(t.announced) + '</td>' +
+    '<td data-l="QTECONS" class="num">' + fmt(t.net) + '</td>' +
+    '<td data-l="Écart" class="num">' + fmtSigned(t.diff) + '</td>' +
+    '<td data-l="État">' + st.label + '</td>' +
+    (suiviEditable() ? '<td></td>' : '') + '</tr></tfoot>';
 }
 function rowsWithGroup20(shown){
   if (!group20On()) return shown.map(entryRow).join("");
@@ -1338,7 +1354,8 @@ function renderDays(){
       '<th><input type="checkbox" class="sel" data-selday="' + date + '" aria-label="Tout sélectionner ce jour"></th>' +
       '<th>Date</th><th>Heure</th><th class="col-bon">N° Bon</th><th class="col-driver">Chauffeur</th><th>Immatriculation</th><th>QTEANN</th>' +
       "<th>QTECONS</th><th>Écart</th><th>État</th>" +
-      "</tr></thead><tbody>" + rowsWithGroup20(shown) + "</tbody></table></div>";
+      (suiviEditable() ? "<th></th>" : "") +
+      "</tr></thead><tbody>" + rowsWithGroup20(shown) + "</tbody>" + dayTotalsFoot(shown) + "</table></div>";
   });
   if (displayRange && (!scope.length || !anyShown))
     html = '<div class="day"><div class="dayhead"><div class="dtitle"><span>' +
@@ -1544,11 +1561,10 @@ function entriesTableHTML(list, withDate, inRange){
   return "<table><thead><tr>" + (withDate ? "<th>Date</th>" : "") +
     "<th>Heure</th><th>N° Bon</th><th>Chauffeur</th><th>Immatriculation</th><th>QTEANN (qx)</th>" +
     "<th>QTECONS (qx)</th><th>Écart (qx)</th><th>État</th></tr></thead><tbody>" + rows +
-    '<tr class="grand"><td colspan="' + (withDate ? 5 : 4) + '">Total — ' + t.count + " camions" +
+    '</tbody><tfoot><tr class="grand"><td dir="ltr">' + t.count + '</td><td colspan="' + (withDate ? 4 : 3) + '">' + t.count + " camions" +
     (inRange ? " (dont " + t.sansHeure + " sans heure)" : "") + "</td>" +
     '<td dir="ltr">' + fmt(t.announced) + '</td><td dir="ltr">' + fmt(t.net) + "</td>" +
-    '<td dir="ltr">' + fmtSigned(t.diff) + "</td><td>" + st.label + "</td></tr>" +
-    "</tbody></table>" +
+    '<td dir="ltr">' + fmtSigned(t.diff) + "</td><td>" + st.label + "</td></tr></tfoot></table>" +
     '<p style="font-size:15px;">Manquant : ' + t.short + " &nbsp;|&nbsp; Excédent : " + t.extra + " &nbsp;|&nbsp; Conforme : " + t.equal +
     (inRange ? " &nbsp;|&nbsp; Sans heure : " + t.sansHeure : "") + "</p>";
 }
@@ -1570,10 +1586,10 @@ function printMonth(ym){
   var table = "<table><thead><tr><th>Date</th><th>Jour</th><th>Camions</th>" +
     "<th>Total QTEANN (qx)</th><th>Total QTECONS (qx)</th><th>Écart du jour (qx)</th>" +
     "<th>État</th><th>Manquant / Excédent / Conforme</th></tr></thead><tbody>" + rows +
-    '<tr class="grand"><td colspan="2">Total du mois</td><td>' + grand.count + '</td><td dir="ltr">' +
+    '</tbody><tfoot><tr class="grand"><td colspan="2"></td><td>' + grand.count + '</td><td dir="ltr">' +
     fmt(grand.announced) + '</td><td dir="ltr">' + fmt(grand.net) + '</td><td dir="ltr">' +
     fmtSigned(grand.diff) + "</td><td>" + gst.label + "</td><td>" + grand.short + " / " + grand.extra +
-    " / " + grand.equal + "</td></tr></tbody></table>";
+    " / " + grand.equal + "</td></tr></tfoot></table>";
   printHTML("Rapport mensuel — " + monthDisplay(ym), "Compte par jour", table);
 }
 function xmlEsc(s){
@@ -1604,7 +1620,7 @@ function downloadExcel(sheets, filename){
     '<Style ss:ID="hdr"><Font ss:Bold="1" ss:Size="13"/><Interior ss:Color="#D9E4EF" ss:Pattern="Solid"/></Style>' +
     '<Style ss:ID="bon"><Font ss:Bold="1" ss:Size="14"/><Interior ss:Color="#FFF3D6" ss:Pattern="Solid"/></Style>' +
     '<Style ss:ID="driver"><Font ss:Bold="1" ss:Size="14"/></Style>' +
-    '<Style ss:ID="tot"><Font ss:Bold="1"/><Interior ss:Color="#E8E8E8" ss:Pattern="Solid"/></Style>' +
+    '<Style ss:ID="tot"><Font ss:Bold="1" ss:Size="16" ss:Color="#000000"/><Interior ss:Color="#FFFFFF" ss:Pattern="Solid"/><Alignment ss:Horizontal="Center" ss:Vertical="Center"/></Style>' +
     '<Style ss:ID="short"><Font ss:Bold="1" ss:Color="#C62828"/></Style>' +
     '<Style ss:ID="extra"><Font ss:Bold="1" ss:Color="#1B7A35"/></Style>' +
     '<Style ss:ID="num"><NumberFormat ss:Format="0.00"/></Style>' +
@@ -1623,8 +1639,8 @@ function entryExcelRows(list, withDate, inRange){
     rows.push(r);
   });
   var t = totalsOf(list), gst = statusOf(t.diff);
-  rows.push((withDate ? [""] : []).concat(
-    [["", "tot"], ["Total — " + t.count + " camions" + (inRange ? " (dont " + t.sansHeure + " sans heure)" : ""), "tot"], ["", "tot"], ["", "tot"],
+  rows.push((withDate ? [[t.count, "tot"]] : []).concat(
+    [[withDate ? "" : t.count, "tot"], [t.count + " camions" + (inRange ? " (dont " + t.sansHeure + " sans heure)" : ""), "tot"], ["", "tot"], ["", "tot"],
      [t.announced, "tot"], [t.net, "tot"], [t.diff, "tot"], [gst.label, "tot"]]));
   rows.push(inRange ? ["Manquant", t.short, "Excédent", t.extra, "Conforme", t.equal, "Sans heure", t.sansHeure]
                     : ["Manquant", t.short, "Excédent", t.extra, "Conforme", t.equal]);
@@ -1662,7 +1678,7 @@ function excelMonth(ym){
       d.t.short, d.t.extra, d.t.equal]);
   });
   var g = totalsOf(monthEntries(ym)), gst = statusOf(g.diff);
-  rows.push([["Total du mois","tot"],["","tot"],[g.count,"tot"],[g.announced,"tot"],
+  rows.push([["","tot"],["","tot"],[g.count,"tot"],[g.announced,"tot"],
     [g.net,"tot"],[g.diff,"tot"],[gst.label,"tot"],[g.short,"tot"],[g.extra,"tot"],[g.equal,"tot"]]);
   downloadExcel([
     xlsSheet("Rapport " + ym, rows),
@@ -2648,7 +2664,13 @@ function confirmMiniTable(rows, netLabel, hideDriver){
       '</td><td>' + esc(hideDriver ? "—" : (r.driver || "—")) + '</td><td class="plate">' + esc(r.plate || "—") +
       '</td><td class="num">' + fmt(r.net) + '</td></tr>';
   });
-  return h + '</tbody></table></div>';
+  var sumNet = 0;
+  rows.forEach(function(r){ sumNet += parseNum(r.net) || 0; });
+  return h + '</tbody><tfoot><tr class="grandtotal">' +
+    '<td data-l="Camions" class="num">' + rows.length + '</td>' +
+    '<td colspan="4" data-l="Camions">' + rows.length + ' camion(s)</td>' +
+    '<td data-l="QTECONS" class="num">' + fmt(round2(sumNet)) + '</td>' +
+    '</tr></tfoot></table></div>';
 }
 
 /* VP13 diagnostic : texte a envoyer pour voir pourquoi un ticket a
@@ -2809,7 +2831,16 @@ function renderConfirmation(){
         '</td><td class="num"><b>' + fmt(t.net) + '</b></td>' +
         '<td class="confirmalert ' + cls + '">' + esc(confirmAlertText(d)) + '</td></tr>';
     });
-    h += '</tbody></table></div>';
+    var sumFile = 0, sumTicket = 0, sumDelta = 0;
+    c.diffs.forEach(function(d){ sumFile += parseNum(d.file.net) || 0;
+      sumTicket += parseNum(d.ticket.net) || 0; sumDelta += d.delta || 0; });
+    h += '</tbody><tfoot><tr class="grandtotal">' +
+      '<td data-l="Différences" class="num">' + c.diffs.length + '</td>' +
+      '<td colspan="4" data-l="Différences">' + c.diffs.length + ' différence(s)</td>' +
+      '<td data-l="QTECONS fichier" class="num">' + fmt(round2(sumFile)) + '</td>' +
+      '<td data-l="Ticket" class="num">' + fmt(round2(sumTicket)) + '</td>' +
+      '<td data-l="Écart" class="num">' + fmtSigned(round2(sumDelta)) + '</td>' +
+      '</tr></tfoot></table></div>';
   }
   if (c.fileOnly.length)
     h += '<div class="confirmunmatched"><h3>Dans le fichier, sans ticket (' + c.fileOnly.length + ')</h3>' +
@@ -3892,8 +3923,9 @@ if (typeof module !== "undefined" && module.exports){
       '<button type="button" class="primary" data-mact="close">✕ Fermer</button>';
     $("dayModalBody").innerHTML = list.length
       ? '<table class="resp"><thead><tr><th></th><th>Date</th><th>Heure</th><th class="col-bon">N° Bon</th>' +
-        '<th class="col-driver">Chauffeur</th><th>Immatriculation</th><th>QTEANN</th><th>QTECONS</th><th>Écart</th><th>État</th></tr></thead><tbody>' +
-        rowsWithGroup20(list) + "</tbody></table>"
+        '<th class="col-driver">Chauffeur</th><th>Immatriculation</th><th>QTEANN</th><th>QTECONS</th><th>Écart</th><th>État</th>' +
+        ((typeof suiviEditable === "function" && suiviEditable()) ? '<th></th>' : '') + '</tr></thead><tbody>' +
+        rowsWithGroup20(list) + "</tbody>" + dayTotalsFoot(list) + "</table>"
       : '<div class="empty">Aucun camion ce jour.</div>';
   }
   function openDay(date){
@@ -4171,6 +4203,49 @@ if (typeof module !== "undefined" && module.exports){
     th.col-driver,table.resp th.col-driver{font-size:15px !important}
     .suivirow .meta{color:#000000 !important;font-weight:900 !important;font-size:15px !important}
   }
+}
+</style>
+<style id="column-totals-vp13">
+@media screen{
+  table tfoot tr.grandtotal td{background:#ffffff !important;color:#000000 !important;
+    font-weight:900 !important;font-size:21px !important;border:3px solid #000000 !important;
+    border-top:5px solid #000000 !important;padding:14px 10px;text-align:center;
+    font-variant-numeric:tabular-nums}
+  table tfoot tr.grandtotal td.num{font-size:24px !important}
+  .group20row td{font-size:20px !important}
+  .group20row td.num{font-size:23px !important;background:#ffffff !important;color:#000000 !important}
+  @media(max-width:700px){
+    table.resp tfoot{display:block;width:100%}
+    table.resp tfoot tr.grandtotal{display:block;width:100%;padding:8px 4px}
+    table.resp tfoot tr.grandtotal td{display:flex;justify-content:space-between;align-items:center;
+      gap:12px;width:100%;text-align:left}
+    table.resp tfoot tr.grandtotal td::before{content:attr(data-l);font-weight:900;color:#000000}
+  }
+}
+@media print{
+  #printArea tfoot tr.grand td{background:#ffffff !important;color:#000000 !important;
+    font-weight:900;font-size:19px !important;border:2.5px solid #000000 !important;border-top:4px solid #000000 !important}
+}
+</style>
+<style id="totals-no-black-line-centered-vp13">
+/* POWER : aucun trait noir autour des cellules de la ligne de total ;
+   nombres noirs agrandis sur blanc, exactement au centre, sans TOTAL. */
+@media screen{
+  table tfoot tr.grandtotal td,table tfoot tr.grand td,.group20row td{
+    background:#ffffff !important;color:#000000 !important;
+    border:none !important;box-shadow:none !important;outline:none !important;
+    text-align:center !important;vertical-align:middle !important}
+  table tfoot tr.grandtotal td *,table tfoot tr.grand td *,.group20row td *{
+    text-align:center !important;vertical-align:middle !important}
+  @media(max-width:700px){
+    table.resp tfoot tr.grandtotal td{justify-content:center !important;text-align:center !important}
+    table.resp tfoot tr.grandtotal td::before{margin-right:10px}
+  }
+}
+@media print{
+  #printArea tfoot tr.grand td{background:#ffffff !important;color:#000000 !important;
+    border:none !important;box-shadow:none !important;outline:none !important;
+    text-align:center !important;vertical-align:middle !important}
 }
 </style>
 </body>
