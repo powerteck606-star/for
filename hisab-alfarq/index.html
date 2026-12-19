@@ -840,10 +840,11 @@ function fmt(n){
   if (Object.is(r, -0)) r = 0;
   return r.toFixed(2);
 }
-function diffOf(e){ return round2(parseNum(e.announced) - parseNum(e.net)); }
+function diffOf(e){ return round2(parseNum(e.net) - parseNum(e.announced)); } /* écart = constaté - annoncé : manquant négatif, excédent positif */
+function fmtSigned(n){ var r = round2(n); if (!isFinite(r)) return "—"; if (Object.is(r, -0)) r = 0; return (r > 0 ? "+" : "") + r.toFixed(2); }
 function statusOf(diff){
-  if (diff > 0.004) return { key:"short", label:"Manquant" };
-  if (diff < -0.004) return { key:"extra", label:"Excédent" };
+  if (diff < -0.004) return { key:"short", label:"Manquant" };
+  if (diff > 0.004) return { key:"extra", label:"Excédent" };
   return { key:"equal", label:"Conforme" };
 }
 function normalizePlate(p){
@@ -890,7 +891,7 @@ function totalsOf(list){
     t[st]++;
   });
   t.announced = round2(t.announced); t.net = round2(t.net);
-  t.diff = round2(t.announced - t.net);
+  t.diff = round2(t.net - t.announced);
   return t;
 }
 /* Version 40 : heures du jour de travail modifiables manuellement dans
@@ -1137,7 +1138,7 @@ function totalsChips(t, shownCount, chipScope, showSansHeure){
     h += '<span class="tot">Affichés <b>' + shownCount + '</b></span>';
   h += '<span class="tot">Total annoncé <b>' + fmt(t.announced) + '</b> quintaux</span>';
   h += '<span class="tot">Total constaté <b>' + fmt(t.net) + '</b> quintaux</span>';
-  h += '<span class="tot ' + dst.key + '">Écart total <b>' + fmt(t.diff) + '</b> quintaux — ' + dst.label + '</span>';
+  h += '<span class="tot ' + dst.key + '">Écart total <b>' + fmtSigned(t.diff) + '</b> quintaux — ' + dst.label + '</span>';
   var cs = chipScope || "";
   h += '<button type="button" class="tot short" data-chipfilter="short" ' + cs + ' title="Voir seulement les manquants">Manquant <b>' + t.short + '</b></button>';
   h += '<button type="button" class="tot extra" data-chipfilter="extra" ' + cs + ' title="Voir seulement les excédents">Excédent <b>' + t.extra + '</b></button>';
@@ -1157,7 +1158,7 @@ function entryRow(e){
     '<td data-l="Immatriculation" class="plate">' + esc(e.plate || "—") + "</td>" +
     '<td data-l="QTEANN" class="num">' + fmt(e.announced) + "</td>" +
     '<td data-l="QTECONS" class="num">' + fmt(e.net) + "</td>" +
-    '<td data-l="Écart" class="num diffcell ' + st.key + '">' + fmt(d) + "</td>" +
+    '<td data-l="Écart" class="num diffcell ' + st.key + '">' + fmtSigned(d) + "</td>" +
     '<td data-l="État"><span class="badge ' + st.key + '">' + st.label + "</span></td>" +
     (suiviEditable() ? '<td data-l="Modifier / Supprimer"><button type="button" data-act="edit" data-id="' + esc(e.id) + '" title="Modifier ce camion">✎</button> <button type="button" class="danger" data-act="del" data-id="' + esc(e.id) + '" title="Supprimer ce camion">✕</button></td>' : '') + "</tr>";
 }
@@ -1166,7 +1167,7 @@ function updateSelBar(){
   var sel = selectedEntries(), t = totalsOf(sel), st = statusOf(t.diff);
   var el = $("selInfo"); if (!el) return;
   el.textContent = "Sélection : " + t.count + " camion(s) — QTEANN " + fmt(t.announced) +
-    " — QTECONS " + fmt(t.net) + " — Écart " + fmt(t.diff) + " (" + st.label + ")";
+    " — QTECONS " + fmt(t.net) + " — Écart " + fmtSigned(t.diff) + " (" + st.label + ")";
 }
 function group20On(){
   if (!suiviEditable()) return false; /* PC uniquement : jamais sur le telephone (site https) */
@@ -1201,13 +1202,13 @@ function group20PdfText(date, list){
     text(cols[1]+6,y,11,false,String(g.count));
     text(cols[2]+6,y,11,false,fmt(g.announced));
     text(cols[3]+6,y,11,false,fmt(g.net));
-    text(cols[4]+6,y,11,false,fmt(g.diff));
+    text(cols[4]+6,y,11,false,fmtSigned(g.diff));
     y -= 24;
   });
   lines.push("0.08 0.33 0.18 rg 50 " + (y-6) + " 495 24 re f 1 1 1 rg");
   text(cols[0]+6,y,11,true,"TOTAL GENERAL"); text(cols[1]+6,y,11,true,String(grand.count));
   text(cols[2]+6,y,11,true,fmt(grand.announced)); text(cols[3]+6,y,11,true,fmt(grand.net));
-  text(cols[4]+6,y,11,true,fmt(grand.diff)); lines.push("0 g");
+  text(cols[4]+6,y,11,true,fmtSigned(grand.diff)); lines.push("0 g");
   var stream = lines.join("\n");
   var objs = ["<< /Type /Catalog /Pages 2 0 R >>",
     "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
@@ -1264,10 +1265,10 @@ function renderPersonnaliser(){
   var h = '<table><thead><tr><th>Groupe</th><th>Camions</th><th>QTEANN</th><th>QTECONS</th><th>Écart</th></tr></thead><tbody>';
   group20Groups(list).forEach(function(g){
     h += '<tr><td>Camions ' + g.from + ' à ' + g.to + '</td><td>' + g.count + '</td><td>' +
-      fmt(g.announced) + '</td><td>' + fmt(g.net) + '</td><td>' + fmt(g.diff) + '</td></tr>';
+      fmt(g.announced) + '</td><td>' + fmt(g.net) + '</td><td>' + fmtSigned(g.diff) + '</td></tr>';
   });
   h += '<tr class="group20row"><td>TOTAL GÉNÉRAL</td><td>' + grand.count + '</td><td>' +
-    fmt(grand.announced) + '</td><td>' + fmt(grand.net) + '</td><td>' + fmt(grand.diff) + '</td></tr>';
+    fmt(grand.announced) + '</td><td>' + fmt(grand.net) + '</td><td>' + fmtSigned(grand.diff) + '</td></tr>';
   wrap.innerHTML = h + '</tbody></table>';
 }
 function group20Row(list, from, to){
@@ -1277,7 +1278,7 @@ function group20Row(list, from, to){
     ' (' + t.count + (t.count === 1 ? ' camion' : ' camions') + ')</td>' +
     '<td data-l="QTEANN" class="num">' + fmt(t.announced) + '</td>' +
     '<td data-l="QTECONS" class="num">' + fmt(t.net) + '</td>' +
-    '<td data-l="Écart" class="num">' + fmt(t.diff) + '</td><td></td></tr>';
+    '<td data-l="Écart" class="num">' + fmtSigned(t.diff) + '</td><td></td></tr>';
 }
 function rowsWithGroup20(shown){
   if (!group20On()) return shown.map(entryRow).join("");
@@ -1398,7 +1399,7 @@ function renderMonth(){
         '" title="Voir le ' + esc(dateDisplay(iso)) + '">' +
         '<span class="dnum">' + dnum + "</span>" +
         '<span class="ccount">' + info.t.count + (info.t.count === 1 ? " camion" : " camions") + "</span>" +
-        '<span class="cecart ' + st.key + '">Écart ' + fmt(info.t.diff) + "</span>" +
+        '<span class="cecart ' + st.key + '">Écart ' + fmtSigned(info.t.diff) + "</span>" +
         '<span class="csub"><span data-chipfilter="short" data-chipday="' + iso + '" title="Manquants de ce jour">Manq. ' + info.t.short + '</span> · <span data-chipfilter="extra" data-chipday="' + iso + '" title="Excédents de ce jour">Exc. ' + info.t.extra + '</span> · <span data-chipfilter="equal" data-chipday="' + iso + '" title="Conformes de ce jour">Conf. ' + info.t.equal + '</span></span>' +
         "</button>";
     }
@@ -1421,9 +1422,9 @@ function updateDiffBox(){
     $("diffStatus").textContent = "—";
     return;
   }
-  var d = round2(a - n), st = statusOf(d);
+  var d = round2(n - a), st = statusOf(d);
   box.className = "diffbox " + st.key;
-  $("diffVal").textContent = fmt(d);
+  $("diffVal").textContent = fmtSigned(d);
   $("diffStatus").textContent = st.label;
 }
 function clearForm(keepDate){
@@ -1538,7 +1539,7 @@ function entriesTableHTML(list, withDate, inRange){
       '<td class="driver">' + esc(e.driver || "—") + "</td>" +
       '<td dir="ltr"><b>' + esc(e.plate || "—") + "</b></td>" +
       '<td dir="ltr">' + fmt(e.announced) + '</td><td dir="ltr">' + fmt(e.net) + "</td>" +
-      '<td dir="ltr"><b>' + fmt(d) + "</b></td><td>" + s.label + "</td></tr>";
+      '<td dir="ltr"><b>' + fmtSigned(d) + "</b></td><td>" + s.label + "</td></tr>";
   }).join("");
   return "<table><thead><tr>" + (withDate ? "<th>Date</th>" : "") +
     "<th>Heure</th><th>N° Bon</th><th>Chauffeur</th><th>Immatriculation</th><th>QTEANN (qx)</th>" +
@@ -1546,7 +1547,7 @@ function entriesTableHTML(list, withDate, inRange){
     '<tr class="grand"><td colspan="' + (withDate ? 5 : 4) + '">Total — ' + t.count + " camions" +
     (inRange ? " (dont " + t.sansHeure + " sans heure)" : "") + "</td>" +
     '<td dir="ltr">' + fmt(t.announced) + '</td><td dir="ltr">' + fmt(t.net) + "</td>" +
-    '<td dir="ltr">' + fmt(t.diff) + "</td><td>" + st.label + "</td></tr>" +
+    '<td dir="ltr">' + fmtSigned(t.diff) + "</td><td>" + st.label + "</td></tr>" +
     "</tbody></table>" +
     '<p style="font-size:15px;">Manquant : ' + t.short + " &nbsp;|&nbsp; Excédent : " + t.extra + " &nbsp;|&nbsp; Conforme : " + t.equal +
     (inRange ? " &nbsp;|&nbsp; Sans heure : " + t.sansHeure : "") + "</p>";
@@ -1563,7 +1564,7 @@ function printMonth(ym){
     var st = statusOf(d.t.diff);
     return '<tr><td dir="ltr">' + esc(d.date) + "</td><td>" + esc(dateDisplay(d.date)) + "</td>" +
       "<td>" + d.t.count + '</td><td dir="ltr">' + fmt(d.t.announced) + '</td><td dir="ltr">' +
-      fmt(d.t.net) + '</td><td dir="ltr"><b>' + fmt(d.t.diff) + "</b></td><td>" + st.label + "</td>" +
+      fmt(d.t.net) + '</td><td dir="ltr"><b>' + fmtSigned(d.t.diff) + "</b></td><td>" + st.label + "</td>" +
       "<td>" + d.t.short + " / " + d.t.extra + " / " + d.t.equal + "</td></tr>";
   }).join("");
   var table = "<table><thead><tr><th>Date</th><th>Jour</th><th>Camions</th>" +
@@ -1571,7 +1572,7 @@ function printMonth(ym){
     "<th>État</th><th>Manquant / Excédent / Conforme</th></tr></thead><tbody>" + rows +
     '<tr class="grand"><td colspan="2">Total du mois</td><td>' + grand.count + '</td><td dir="ltr">' +
     fmt(grand.announced) + '</td><td dir="ltr">' + fmt(grand.net) + '</td><td dir="ltr">' +
-    fmt(grand.diff) + "</td><td>" + gst.label + "</td><td>" + grand.short + " / " + grand.extra +
+    fmtSigned(grand.diff) + "</td><td>" + gst.label + "</td><td>" + grand.short + " / " + grand.extra +
     " / " + grand.equal + "</td></tr></tbody></table>";
   printHTML("Rapport mensuel — " + monthDisplay(ym), "Compte par jour", table);
 }
@@ -2620,7 +2621,7 @@ function compareConfirmation(pdfRows, tickets){
   pdfRows.forEach(function(f, fi){
     if (fileMatch[fi] === undefined){ fileOnly.push(f); return; }
     var t = tickets[fileMatch[fi]];
-    var delta = round2(parseNum(t.net) - parseNum(f.net)); /* ticket - fichier */
+    var delta = round2(parseNum(f.net) - parseNum(t.net)); /* fichier - ticket : manquante négative, excédentaire positive */
     if (Math.abs(delta) <= 0.004){ conformes++; return; }
     diffs.push({ file:f, ticket:t, delta:delta });
   });
@@ -2631,7 +2632,7 @@ function compareConfirmation(pdfRows, tickets){
 }
 function confirmAlertText(d){
   var a = fmt(Math.abs(d.delta));
-  if (d.delta > 0)
+  if (d.delta < 0)
     return "⚠ Constatée manquante de " + a + " par rapport au ticket — المعاينة ناقصة " + a + " عن التذكرة";
   return "⚠ Constatée excédentaire de " + a + " par rapport au ticket — المعاينة زائدة " + a + " عن التذكرة";
 }
@@ -2687,7 +2688,7 @@ function buildConfirmDiagnostic(){
         " | Heure ticket: " + (normalizeHeure(ct.heure) || "absente") +
         " | Annonce ticket: " + confirmDiagNum(parseNum(ct.announced)) +
         " | Net ticket: " + confirmDiagNum(parseNum(ct.net)) +
-        " | Ecart ticket-fichier: " + fmt(d.delta));
+        " | Ecart fichier-ticket: " + fmtSigned(d.delta));
     } else {
       lines.push("Ticket CHOISI: aucun");
     }
@@ -2798,7 +2799,7 @@ function renderConfirmation(){
       var f = d.file, t = d.ticket;
       var dp = String(workDayOf(f) || workDayOf(t) || "").split("-");
       var dfr = dp.length === 3 ? dp[2] + "/" + dp[1] + "/" + dp[0] : (workDayOf(f) || workDayOf(t));
-      var cls = d.delta > 0 ? "short" : "extra";
+      var cls = d.delta < 0 ? "short" : "extra";
       h += '<tr class="bigdiff-' + cls + '"><td class="num">' + esc(dfr) +
         '</td><td class="num">' + esc(normalizeHeure(f.heure || t.heure) || "—") +
         '</td><td class="receipt">' + esc(f.receipt) +
