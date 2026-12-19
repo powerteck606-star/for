@@ -1898,14 +1898,17 @@ function parseNum(v){
 }
 function round2(n){ return Math.round((n + (n >= 0 ? 1e-9 : -1e-9)) * 100) / 100; }
 function fmt(n){
-  if (!isFinite(n)) return "—";
+  if (n == null || n === "" || !isFinite(n)) return "—";
   var r = round2(n);
   if (Object.is(r, -0)) r = 0;
   return r.toFixed(2);
 }
-function diffOf(e){ return round2(parseNum(e.net) - parseNum(e.announced)); } /* écart = constaté - annoncé : manquant négatif, excédent positif */
+function diffOf(e){ var a = parseNum(e.announced), n = parseNum(e.net);
+  if (!(a > 0) || !isFinite(n)) return NaN; /* sans annoncé : écart non calculé, jamais inventé */
+  return round2(n - a); } /* écart = constaté - annoncé : manquant négatif, excédent positif */
 function fmtSigned(n){ var r = round2(n); if (!isFinite(r)) return "—"; if (Object.is(r, -0)) r = 0; return (r > 0 ? "+" : "") + r.toFixed(2); }
 function statusOf(diff){
+  if (!isFinite(diff)) return { key:"unknown", label:"—" };
   if (diff < -0.004) return { key:"short", label:"Manquant" };
   if (diff > 0.004) return { key:"extra", label:"Excédent" };
   return { key:"equal", label:"Conforme" };
@@ -1950,11 +1953,13 @@ function totalsOf(list){
     if (heureMins(e.heure) < 0 && heureMins(e.ticketHeure) < 0) t.sansHeure++;
     t.announced += parseNum(e.announced) || 0;
     t.net += parseNum(e.net) || 0;
-    var st = statusOf(diffOf(e)).key;
-    t[st]++;
+    var d = diffOf(e);
+    if (isFinite(d)) t.diff += d; /* sans annoncé : hors écart total */
+    var st = statusOf(d).key;
+    if (st !== "unknown") t[st]++;
   });
   t.announced = round2(t.announced); t.net = round2(t.net);
-  t.diff = round2(t.net - t.announced);
+  t.diff = round2(t.diff);
   return t;
 }
 /* Version 40 : heures du jour de travail modifiables manuellement dans
@@ -2092,7 +2097,8 @@ function loadEntries(){
         ticketHeure:normalizeHeure(e.ticketHeure) || (e.ticketDate ? normalizeHeure(e.heure) : ""),
         receipt:String(e.receipt),
         plate:normalizePlate(e.plate || ""), driver:exactDriver(e.driver),
-        announced:parseNum(e.announced), net:parseNum(e.net), created:e.created || 0,
+        announced:(parseNum(e.announced) > 0 ? parseNum(e.announced) : null),
+        net:parseNum(e.net), created:e.created || 0,
         updatedAt:e.updatedAt || e.created || 0 };
     });
   entries = dedupeEntries(entries);
@@ -2542,7 +2548,7 @@ function updateDiffBox(){
   var box = $("diffBox");
   if (!isFinite(a) || !isFinite(n)){
     box.className = "diffbox equal";
-    $("diffVal").textContent = "0.00";
+    $("diffVal").textContent = "—";
     $("diffStatus").textContent = "—";
     return;
   }
@@ -2576,7 +2582,8 @@ async function submitForm(ev){
   var net = parseNum($("fNet").value);
   if (!date) return formMsg("Entrez la date.", false);
   if (!receipt) return formMsg("Entrez le N° Bon.", false);
-  if (!isFinite(announced) || announced <= 0) return formMsg("Entrez la QTEANN (quintaux), supérieure à zéro.", false);
+  if (String($("fAnnounced").value).trim() && (!isFinite(announced) || announced <= 0))
+    return formMsg("QTEANN invalide : laissez vide ou entrez un poids supérieur à zéro.", false);
   if (!isFinite(net) || net <= 0) return formMsg("Entrez la QTECONS (quintaux), supérieure à zéro.", false);
   if (receiptExists(receipt, editingId)){
     var yes = await askModal("Le N° Bon " + receipt + " est déjà enregistré. L'enregistrer à nouveau ?", "Enregistrer quand même");
@@ -2586,7 +2593,8 @@ async function submitForm(ev){
     var e = entries.find(function(x){ return x.id === editingId; });
     if (e){ var oldRow = Object.assign({}, e), oldKey = syncRowKey(e);
             e.date = date; e.receipt = receipt; e.plate = plate; /* chauffeur jamais modifié */
-            e.announced = round2(announced); e.net = round2(net); e.updatedAt = Date.now();
+            e.announced = announced > 0 ? round2(announced) : null;
+            e.net = round2(net); e.updatedAt = Date.now();
             if (syncRowKey(e) !== oldKey){ addSupersededKey(oldRow, e);
               pdfConfirmRows = pdfConfirmRows.filter(function(x){ return syncRowKey(x) !== oldKey; });
               liaisonRecords = liaisonRecords.filter(function(x){
@@ -2609,7 +2617,8 @@ function startEdit(id){
   editingId = id;
   $("fDate").value = e.date; $("fReceipt").value = e.receipt;
   $("fPlate").value = e.plate; $("fDriver").value = e.driver || "";
-  $("fAnnounced").value = fmt(e.announced); $("fNet").value = fmt(e.net);
+  $("fAnnounced").value = parseNum(e.announced) > 0 ? fmt(e.announced) : "";
+  $("fNet").value = fmt(e.net);
   $("formTitle").textContent = "Modifier le camion — Bon " + e.receipt;
   $("saveBtn").textContent = "Enregistrer la modification";
   $("cancelEditBtn").hidden = false;
@@ -2744,8 +2753,9 @@ function entryExcelRows(list, withDate, inRange){
   (inRange ? sortDisplayRange(list) : sortEntries(list)).forEach(function(e){
     var d = diffOf(e), st = statusOf(d);
     var r = (withDate ? [workDayOf(e)] : []).concat(
-      [normalizeHeure(e.heure) || "sans heure", [e.receipt, "bon"], [e.driver || "", "driver"], e.plate, [round2(e.announced), "num"],
-       [round2(e.net), "num"], [d, st.key === "equal" ? "num" : st.key], st.label]);
+      [normalizeHeure(e.heure) || "sans heure", [e.receipt, "bon"], [e.driver || "", "driver"], e.plate,
+       [parseNum(e.announced) > 0 ? round2(e.announced) : "", "num"],
+       [round2(e.net), "num"], [isFinite(d) ? d : "", st.key === "equal" || st.key === "unknown" ? "num" : st.key], st.label]);
     rows.push(r);
   });
   var t = totalsOf(list), gst = statusOf(t.diff);
@@ -3242,7 +3252,8 @@ function confirmRow(r){
   return { date:r.date || "", heure:normalizeHeure(r.heure), workDate:!!r.workDate,
     receipt:latinDigits(r.receipt || "").trim(),
     plate:normalizePlate(r.plate || ""), driver:exactDriver(r.driver),
-    announced:round2(parseNum(r.announced)), net:round2(parseNum(r.net)) };
+    announced:(parseNum(r.announced) > 0 ? round2(parseNum(r.announced)) : null),
+    net:round2(parseNum(r.net)) };
 }
 function loadConfirmState(){
   try { pdfConfirmRows = JSON.parse(localStorage.getItem(CONFIRM_PDF_KEY) || "[]"); }
@@ -3289,7 +3300,8 @@ function addVariantKey(k){ addDeletedKey("variant:" + k); }
 function identityDescriptor(r){
   return { receipt:String((r && r.receipt) || ""), date:(r && r.date) || "",
     heure:normalizeHeure(r && r.heure), plate:normalizePlate((r && r.plate) || ""),
-    announced:round2(parseNum(r && r.announced)), net:round2(parseNum(r && r.net)),
+    announced:(parseNum(r && r.announced) > 0 ? round2(parseNum(r.announced)) : null),
+    net:round2(parseNum(r && r.net)),
     fileDate:!!(r && r.fileDate), workDate:!!(r && r.workDate),
     ticketDate:(r && r.ticketDate) || "",
     ticketHeure:normalizeHeure(r && r.ticketHeure) };
@@ -3417,8 +3429,9 @@ function sameCanonEntry(a, b){
   if (!a || !b) return false;
   var ra = bonKey(a.receipt), rb = bonKey(b.receipt);
   var aa = parseNum(a.announced), ab = parseNum(b.announced);
-  if (!ra || ra !== rb || !(aa > 0) || Math.abs(aa - ab) > 0.004)
-    return syncRowKey(a) === syncRowKey(b) && !!syncRowKey(a).replace(/\|/g, "");
+  if (!ra || ra !== rb) return false;
+  if (aa > 0 && ab > 0 && Math.abs(aa - ab) > 0.004) return false;
+  /* même ticket, annoncé absent d'un côté : même camion */
   var pa = plateKey(a.plate || ""), pb = plateKey(b.plate || "");
   if (pa && pb && pa !== pb) return false;
   var da = isoDayNum(a.date), db = isoDayNum(b.date);
@@ -3447,7 +3460,9 @@ function mergeCanonEntry(cur, r){
               normalizeHeure(out.ticketHeure);
   out.driver = exactDriver(cur.driver) || exactDriver(r.driver);
   out.plate = normalizePlate(cur.plate || r.plate || "");
-  out.announced = round2(parseNum(cur.announced) || parseNum(r.announced));
+  out.announced = (parseNum(cur.announced) > 0 || parseNum(r.announced) > 0)
+    ? round2(parseNum(cur.announced) > 0 ? parseNum(cur.announced) : parseNum(r.announced))
+    : null;
   out.net = round2(parseNum(out.net));
   out.created = Math.min(cur.created || Infinity, r.created || Infinity);
   if (!isFinite(out.created)) out.created = 0;
@@ -3457,7 +3472,7 @@ function mergeCanonEntry(cur, r){
               (((parseNum(cur.updatedAt) || 0) > (parseNum(r.updatedAt) || 0)) ? cur : null);
   if (newer && (parseNum(newer.updatedAt) || 0) > 0){
     out.net = round2(parseNum(newer.net));
-    out.announced = round2(parseNum(newer.announced)) || out.announced;
+    if (parseNum(newer.announced) > 0) out.announced = round2(parseNum(newer.announced));
     if (newer.plate) out.plate = normalizePlate(newer.plate);
     if (newer.receipt) out.receipt = String(newer.receipt);
     if (!fileRow && newer.date) out.date = newer.date;
@@ -3496,6 +3511,10 @@ function identityMatchScore(row, desc, ctx){
   if (sameReceipt && sameAnnounced && dateDiff <= 1 &&
       (!plateKey(row.plate || "") || !plateKey(desc.plate || "") || samePlate))
     return 10 + dateDiff;
+  if (sameReceipt && !(parseNum(row.announced) > 0) &&
+      !(parseNum(desc.announced) > 0) && dateDiff <= 1 &&
+      (!plateKey(row.plate || "") || !plateKey(desc.plate || "") || samePlate))
+    return 10 + dateDiff; /* suppression d'un camion sans annoncé */
   if (samePlate && sameAnnounced && dateDiff <= 1){
     var cross = bonTicketPair(row, desc, ctx) || bonTicketPair(desc, row, ctx);
     var sameNet = Math.abs(parseNum(row.net) - parseNum(desc.net)) <= 0.004;
@@ -4318,24 +4337,52 @@ async function handlePdfFiles(fileList, targetDate){
     var exact = exactDriver(r.driver);
     if (e && exact && e.driver !== exact){ e.driver = exact; namesRestored++; }
   }
-  sorted.forEach(function(r){
+  /* Chaque poids du PDF avec son frère : appariement global
+     un-à-un PDF <-> tickets (même plaque + annoncé exact, puis
+     net le plus proche) AVANT de fusionner, pour que les voyages
+     répétés de la même plaque ne se mélangent jamais. */
+  var pdfTicketMatch = liaisonRecords.length
+    ? compareConfirmation(sorted, liaisonRecords).fileMatch : {};
+  var usedLiaisonEntries = {};
+  sorted.forEach(function(r, ri){
     if (!r.date || !String(r.receipt).trim() ||
         !(parseNum(r.announced) > 0) || !(parseNum(r.net) > 0)){ skippedBad++; return; }
     if (isDeletedRow(r)){ skippedDup++; return; }
     var existing = entries.filter(function(e){
       return bonKey(e.receipt) === bonKey(r.receipt); })[0] || null;
     if (existing){ restoreDriverName(existing, r);
+      if (!(parseNum(existing.announced) > 0)) existing.announced = round2(parseNum(r.announced));
       existing.date = r.date; existing.fileDate = true; existing.workDate = false;
       if (normalizeHeure(r.heure) && existing.heure !== normalizeHeure(r.heure))
         existing.heure = normalizeHeure(r.heure);
       skippedDup++; return; }
-    /* Déjà arrivé du pont-bascule (ticket ≠ bon) : ne pas doubler. */
+    /* Déjà arrivé du pont-bascule (ticket ≠ bon) : ne pas doubler.
+       Le ticket apparié globalement désigne SA ligne, une seule
+       fois ; à défaut, candidat unique ou net le plus proche
+       parmi les lignes ticket pas encore utilisées. */
     var liaisonReceipts = {};
     liaisonRecords.forEach(function(t){ liaisonReceipts[bonKey(t.receipt)] = 1; });
-    var liaisonEntry = entries.filter(function(e){
-      return liaisonReceipts[bonKey(e.receipt)] && sameTruck(e, r);
-    })[0] || null;
+    var matchedTicket = pdfTicketMatch[ri] !== undefined
+      ? liaisonRecords[pdfTicketMatch[ri]] : null;
+    var liaisonEntry = null;
+    if (matchedTicket)
+      liaisonEntry = entries.filter(function(e){
+        return bonKey(e.receipt) === bonKey(matchedTicket.receipt) &&
+          !usedLiaisonEntries[e.id || bonKey(e.receipt)];
+      })[0] || null;
+    if (!liaisonEntry){
+      var cands = entries.filter(function(e){
+        return liaisonReceipts[bonKey(e.receipt)] && sameTruck(e, r) &&
+          !usedLiaisonEntries[e.id || bonKey(e.receipt)];
+      }).sort(function(a, b){
+        return Math.abs(parseNum(a.net) - parseNum(r.net)) -
+               Math.abs(parseNum(b.net) - parseNum(r.net));
+      });
+      liaisonEntry = cands[0] || null;
+    }
+    if (liaisonEntry) usedLiaisonEntries[liaisonEntry.id || bonKey(liaisonEntry.receipt)] = true;
     if (liaisonEntry){ restoreDriverName(liaisonEntry, r);
+      if (!(parseNum(liaisonEntry.announced) > 0)) liaisonEntry.announced = round2(parseNum(r.announced));
       addVariantKey(syncRowKey(liaisonEntry));
       liaisonEntry.receipt = latinDigits(r.receipt).trim();
       if (!liaisonEntry.ticketDate) liaisonEntry.ticketDate = liaisonEntry.date;
@@ -4416,10 +4463,21 @@ function importLiaisonRecords(records){
   records = records.filter(function(r){ return !r || r.kind !== "attente"; });
   if (!records.length) return 0;
   mergeLiaisonConfirm(records); /* Confirmation : tickets de référence */
-  var added = 0, updated = 0;
+  var added = 0, updated = 0, usedFileEntries = {};
+  /* Appariement global un-à-un fichier <-> tickets : chaque
+     ticket connaît le bon de SA ligne fichier, même en voyages
+     répétés de la même plaque et du même annoncé. */
+  var ticketPdfBon = {};
+  if (pdfConfirmRows.length){
+    var confMatch = compareConfirmation(pdfConfirmRows, records).fileMatch;
+    Object.keys(confMatch).forEach(function(fi){
+      var t = records[confMatch[fi]];
+      if (t) ticketPdfBon[bonKey(t.receipt)] = bonKey(pdfConfirmRows[fi].receipt);
+    });
+  }
   sortEntries(records).forEach(function(r){
     if (!r || !r.date || !String(r.receipt || "").trim()) return;
-    if (!(parseNum(r.announced) > 0) || !(parseNum(r.net) > 0)) return;
+    if (!(parseNum(r.net) > 0)) return; /* sans annoncé : enregistré quand même */
     if (isDeletedRow(r)) return; /* supprimé dans l'écart : la liaison ne le ramène pas */
     var byReceipt = entries.filter(function(e){
       return bonKey(e.receipt) === bonKey(r.receipt); })[0] || null;
@@ -4427,6 +4485,8 @@ function importLiaisonRecords(records){
       return e !== byReceipt && sameTruck(e, r); });
     function applyTicket(e, isFileRow){
       e.net = round2(parseNum(r.net));
+      if (parseNum(r.announced) > 0 && !(parseNum(e.announced) > 0))
+        e.announced = round2(parseNum(r.announced));
       /* Version 40 : le ticket corrige le poids, jamais la date du
          fichier. Sa date/heure restent a part pour Confirmation. */
       e.ticketDate = r.date || e.ticketDate || "";
@@ -4444,23 +4504,37 @@ function importLiaisonRecords(records){
     }
     if (byReceipt){
       if (Math.abs(parseNum(byReceipt.net) - parseNum(r.net)) > 0.004 ||
+          (parseNum(r.announced) > 0 && !(parseNum(byReceipt.announced) > 0)) ||
           (normalizeHeure(r.heure) && byReceipt.heure !== normalizeHeure(r.heure))){
         applyTicket(byReceipt, pdfConfirmRows.some(function(x){
           return bonKey(x.receipt) === bonKey(byReceipt.receipt); })); updated++;
       }
       return;
     }
-    if (others.length === 1){
-      /* Ligne du fichier déjà là : le ticket est le correct. */
-      applyTicket(others[0], true);
+    if (others.length >= 1){
+      /* Ligne du fichier déjà là : le ticket est le correct.
+         Voyages répétés même plaque/annoncé : chaque ticket va à
+         la ligne fichier au net le plus proche, une seule fois. */
+      var free = others.filter(function(e){
+        return !usedFileEntries[e.id || bonKey(e.receipt)]; });
+      if (!free.length) return;
+      var wantedBon = ticketPdfBon[bonKey(r.receipt)];
+      free.sort(function(a, b){
+        var wa = wantedBon && bonKey(a.receipt) === wantedBon ? 0 : 1;
+        var wb = wantedBon && bonKey(b.receipt) === wantedBon ? 0 : 1;
+        if (wa !== wb) return wa - wb;
+        return Math.abs(parseNum(a.net) - parseNum(r.net)) -
+               Math.abs(parseNum(b.net) - parseNum(r.net));
+      });
+      usedFileEntries[free[0].id || bonKey(free[0].receipt)] = true;
+      applyTicket(free[0], true);
       updated++; return;
     }
-    if (others.length > 1) return; /* ambigu : Confirmation montrera */
     entries.push({ id:uid(), date:r.date, heure:normalizeHeure(r.heure),
       workDate:!!r.workDate, receipt:latinDigits(r.receipt).trim(),
       plate:normalizePlate(r.plate || ""), driver:exactDriver(r.driver),
-      announced:round2(parseNum(r.announced)), net:round2(parseNum(r.net)),
-      created:Date.now() });
+      announced:(parseNum(r.announced) > 0 ? round2(parseNum(r.announced)) : null),
+      net:round2(parseNum(r.net)), created:Date.now() });
     added++;
   });
   if (added || updated){
