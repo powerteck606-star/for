@@ -1276,12 +1276,19 @@ function renderPersonnaliser(){
 }
 function group20Row(list, from, to){
   var t = totalsOf(list);
-  var cols = suiviEditable() ? 11 : 10;
-  return '<tr class="group20row"><td colspan="' + (cols - 4) + '">Camions ' + from + ' à ' + to +
+  /* Colonnes reelles : 1 selection, 2 date, 3 heure, 4 bon, 5 chauffeur,
+     6 immatriculation, 7 QTEANN, 8 QTECONS, 9 ecart, 10 etat, 11 actions (PC).
+     Le libelle couvre 1 a 6 seulement, jamais la colonne QTEANN. */
+  return '<tr class="group20row"><td colspan="6" data-l="Groupe">Camions ' + from + ' à ' + to +
     ' (' + t.count + (t.count === 1 ? ' camion' : ' camions') + ')</td>' +
     '<td data-l="QTEANN" class="num">' + fmt(t.announced) + '</td>' +
     '<td data-l="QTECONS" class="num">' + fmt(t.net) + '</td>' +
-    '<td data-l="Écart" class="num">' + fmtSigned(t.diff) + '</td><td></td></tr>';
+    '<td data-l="Écart" class="num">' + fmtSigned(t.diff) + '</td><td class="blank"></td>' +
+    (suiviEditable() ? '<td class="blank"></td>' : '') + '</tr>';
+}
+function dayColGroup(){
+  var w = suiviEditable() ? [4,9,7,8,18,12,10,10,8,8,6] : [5,10,8,8,19,13,11,11,8,7];
+  return '<colgroup>' + w.map(function(x){ return '<col style="width:' + x + '%">'; }).join("") + '</colgroup>';
 }
 /* VP13 : ligne de total fixe en bas de chaque tableau, chaque total
    exactement sous sa colonne (QTEANN / QTECONS / Ecart signe). */
@@ -1289,19 +1296,22 @@ function dayTotalsFoot(list){
   var t = totalsOf(list), st = statusOf(t.diff);
   return '<tfoot><tr class="grandtotal">' +
     '<td data-l="Camions" class="num">' + t.count + '</td>' +
-    '<td colspan="5" data-l="Camions">' + t.count + (t.count === 1 ? ' camion' : ' camions') + '</td>' +
+    '<td class="blank"></td><td class="blank"></td><td class="blank"></td>' +
+    '<td class="blank"></td><td class="blank"></td>' +
     '<td data-l="QTEANN" class="num">' + fmt(t.announced) + '</td>' +
     '<td data-l="QTECONS" class="num">' + fmt(t.net) + '</td>' +
     '<td data-l="Écart" class="num">' + fmtSigned(t.diff) + '</td>' +
     '<td data-l="État">' + st.label + '</td>' +
-    (suiviEditable() ? '<td></td>' : '') + '</tr></tfoot>';
+    (suiviEditable() ? '<td class="blank"></td>' : '') + '</tr></tfoot>';
 }
 function rowsWithGroup20(shown){
   if (!group20On()) return shown.map(entryRow).join("");
   var html = "";
   shown.forEach(function(e, i){
     html += entryRow(e);
-    if ((i + 1) % 20 === 0 || i === shown.length - 1)
+    /* Pas de ligne de groupe collee au total general : le dernier groupe
+       reste dans Personnaliser / PDF / Excel, le bas du tableau n'a qu'une ligne. */
+    if ((i + 1) % 20 === 0 && i + 1 < shown.length)
       html += group20Row(shown.slice(i - (i % 20), i + 1), i - (i % 20) + 1, i + 1);
   });
   return html;
@@ -1350,7 +1360,7 @@ function renderDays(){
         '<button type="button" class="small" data-act="' + (displayRange ? "excelRange" : "excelDay") + '" data-date="' + date + '">Excel du jour</button>' +
         (suiviEditable() ? '<button type="button" class="small" data-act="pdfGroup20" data-date="' + date + '">\u2b07 PDF total par 20</button>' : '') +
       "</div></div>" +
-      '<table class="resp"><thead><tr>' +
+      '<table class="resp daytable">' + dayColGroup() + '<thead><tr>' +
       '<th><input type="checkbox" class="sel" data-selday="' + date + '" aria-label="Tout sélectionner ce jour"></th>' +
       '<th>Date</th><th>Heure</th><th class="col-bon">N° Bon</th><th class="col-driver">Chauffeur</th><th>Immatriculation</th><th>QTEANN</th>' +
       "<th>QTECONS</th><th>Écart</th><th>État</th>" +
@@ -1558,11 +1568,14 @@ function entriesTableHTML(list, withDate, inRange){
       '<td dir="ltr">' + fmt(e.announced) + '</td><td dir="ltr">' + fmt(e.net) + "</td>" +
       '<td dir="ltr"><b>' + fmtSigned(d) + "</b></td><td>" + s.label + "</td></tr>";
   }).join("");
-  return "<table><thead><tr>" + (withDate ? "<th>Date</th>" : "") +
+  var pw = withDate ? [10,8,9,20,13,11,11,9,9] : [9,10,22,14,12,12,10,11];
+  return '<table class="dayprint"><colgroup>' +
+    pw.map(function(x){ return '<col style="width:' + x + '%">'; }).join("") +
+    "</colgroup><thead><tr>" + (withDate ? "<th>Date</th>" : "") +
     "<th>Heure</th><th>N° Bon</th><th>Chauffeur</th><th>Immatriculation</th><th>QTEANN (qx)</th>" +
     "<th>QTECONS (qx)</th><th>Écart (qx)</th><th>État</th></tr></thead><tbody>" + rows +
-    '</tbody><tfoot><tr class="grand"><td dir="ltr">' + t.count + '</td><td colspan="' + (withDate ? 4 : 3) + '">' + t.count + " camions" +
-    (inRange ? " (dont " + t.sansHeure + " sans heure)" : "") + "</td>" +
+    '</tbody><tfoot><tr class="grand"><td dir="ltr">' + t.count + '</td>' +
+    (withDate ? '<td></td><td></td><td></td><td></td>' : '<td></td><td></td><td></td>') +
     '<td dir="ltr">' + fmt(t.announced) + '</td><td dir="ltr">' + fmt(t.net) + "</td>" +
     '<td dir="ltr">' + fmtSigned(t.diff) + "</td><td>" + st.label + "</td></tr></tfoot></table>" +
     '<p style="font-size:15px;">Manquant : ' + t.short + " &nbsp;|&nbsp; Excédent : " + t.extra + " &nbsp;|&nbsp; Conforme : " + t.equal +
@@ -2668,7 +2681,7 @@ function confirmMiniTable(rows, netLabel, hideDriver){
   rows.forEach(function(r){ sumNet += parseNum(r.net) || 0; });
   return h + '</tbody><tfoot><tr class="grandtotal">' +
     '<td data-l="Camions" class="num">' + rows.length + '</td>' +
-    '<td colspan="4" data-l="Camions">' + rows.length + ' camion(s)</td>' +
+    '<td class="blank"></td><td class="blank"></td><td class="blank"></td><td class="blank"></td>' +
     '<td data-l="QTECONS" class="num">' + fmt(round2(sumNet)) + '</td>' +
     '</tr></tfoot></table></div>';
 }
@@ -2836,7 +2849,7 @@ function renderConfirmation(){
       sumTicket += parseNum(d.ticket.net) || 0; sumDelta += d.delta || 0; });
     h += '</tbody><tfoot><tr class="grandtotal">' +
       '<td data-l="Différences" class="num">' + c.diffs.length + '</td>' +
-      '<td colspan="4" data-l="Différences">' + c.diffs.length + ' différence(s)</td>' +
+      '<td class="blank"></td><td class="blank"></td><td class="blank"></td><td class="blank"></td>' +
       '<td data-l="QTECONS fichier" class="num">' + fmt(round2(sumFile)) + '</td>' +
       '<td data-l="Ticket" class="num">' + fmt(round2(sumTicket)) + '</td>' +
       '<td data-l="Écart" class="num">' + fmtSigned(round2(sumDelta)) + '</td>' +
@@ -3922,7 +3935,7 @@ if (typeof module !== "undefined" && module.exports){
         ? '<button type="button" data-mact="pdf20">⬇ PDF total par 20</button>' : "") +
       '<button type="button" class="primary" data-mact="close">✕ Fermer</button>';
     $("dayModalBody").innerHTML = list.length
-      ? '<table class="resp"><thead><tr><th></th><th>Date</th><th>Heure</th><th class="col-bon">N° Bon</th>' +
+      ? '<table class="resp daytable">' + dayColGroup() + '<thead><tr><th></th><th>Date</th><th>Heure</th><th class="col-bon">N° Bon</th>' +
         '<th class="col-driver">Chauffeur</th><th>Immatriculation</th><th>QTEANN</th><th>QTECONS</th><th>Écart</th><th>État</th>' +
         ((typeof suiviEditable === "function" && suiviEditable()) ? '<th></th>' : '') + '</tr></thead><tbody>' +
         rowsWithGroup20(list) + "</tbody>" + dayTotalsFoot(list) + "</table>"
@@ -4246,6 +4259,23 @@ if (typeof module !== "undefined" && module.exports){
   #printArea tfoot tr.grand td{background:#ffffff !important;color:#000000 !important;
     border:none !important;box-shadow:none !important;outline:none !important;
     text-align:center !important;vertical-align:middle !important}
+}
+</style>
+<style id="totals-alignment-vp13">
+/* POWER : chaque total exactement sous sa colonne, une seule ligne en bas.
+   Largeurs fixes par colonne sur le tableau du jour et sa fenetre. */
+@media screen{
+  table.daytable{table-layout:fixed !important;width:100% !important}
+  table.daytable th,table.daytable td{min-width:0 !important;overflow-wrap:anywhere}
+  table.daytable td.plate,table.daytable td.receipt{white-space:normal !important}
+  @media(max-width:700px){
+    table.resp tfoot tr.grandtotal td.blank,.group20row td.blank{display:none !important}
+    table.daytable colgroup{display:none}
+  }
+}
+@media print{
+  #printArea table.dayprint{table-layout:fixed !important;width:100% !important}
+  #printArea table.dayprint th,#printArea table.dayprint td{overflow-wrap:anywhere}
 }
 </style>
 </body>
