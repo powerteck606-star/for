@@ -4278,5 +4278,72 @@ if (typeof module !== "undefined" && module.exports){
   #printArea table.dayprint th,#printArea table.dayprint td{overflow-wrap:anywhere}
 }
 </style>
+
+<style id="phone-calendar-readable-vp13">
+/* POWER telephone : calendrier lisible, aucune lettre verticale.
+   Cellules larges, defilement horizontal du calendrier seulement. */
+@media screen and (max-width:760px){
+  #monthWrap{max-width:100% !important;overflow:visible !important}
+  #monthWrap .calgrid{
+    display:grid !important;
+    grid-template-columns:repeat(7,108px) !important;
+    gap:8px !important;
+    width:100% !important;max-width:100% !important;
+    overflow-x:auto !important;overflow-y:hidden !important;
+    -webkit-overflow-scrolling:touch;
+    padding:6px 4px 12px !important;
+    box-sizing:border-box !important;
+    scrollbar-width:thin;
+  }
+  #monthWrap .caldow{
+    font-size:14px !important;font-weight:900 !important;color:#000000 !important;
+    white-space:nowrap !important;overflow:visible !important;
+    overflow-wrap:normal !important;word-break:normal !important;
+    text-align:center !important;padding:4px 0 !important;
+  }
+  #monthWrap .calblank{min-height:118px !important}
+  #monthWrap .calday,button.calday.has{
+    min-width:108px !important;width:108px !important;min-height:118px !important;
+    box-sizing:border-box !important;overflow:visible !important;
+    padding:8px 6px !important;gap:6px !important;
+    align-items:center !important;justify-content:flex-start !important;
+    text-align:center !important;
+    background:#ffffff !important;color:#000000 !important;
+    border:2.5px solid #000000 !important;border-radius:16px !important;
+    outline:2px solid #ffffff !important;
+    box-shadow:0 0 0 2px #ffffff,0 8px 18px rgba(20,26,51,.16) !important;
+  }
+  #monthWrap .calday.emptyday{background:#e8edff !important;color:#000000 !important}
+  #monthWrap .calday.today{
+    box-shadow:0 0 0 2px #ffffff,0 0 0 6px #5b5ff0,0 8px 18px rgba(20,26,51,.16) !important}
+  #monthWrap .calday .dnum{
+    display:inline-block !important;white-space:nowrap !important;
+    overflow-wrap:normal !important;word-break:normal !important;
+    font-size:20px !important;line-height:1.2 !important;font-weight:900 !important;
+    background:#ffffff !important;color:#000000 !important;
+    border:2px solid #000000 !important;border-radius:999px !important;
+    padding:2px 12px !important;max-width:none !important;
+  }
+  #monthWrap .calday .ccount,
+  #monthWrap .calday .cecart,
+  #monthWrap .calday .csub{
+    display:block !important;width:auto !important;max-width:none !important;
+    white-space:nowrap !important;overflow:visible !important;
+    overflow-wrap:normal !important;word-break:normal !important;
+    text-align:center !important;
+    background:#ffffff !important;color:#000000 !important;
+    border:1.5px solid #000000 !important;border-radius:999px !important;
+    font-weight:900 !important;text-shadow:none !important;
+  }
+  #monthWrap .calday .ccount{font-size:13px !important;line-height:1.3 !important;padding:3px 8px !important}
+  #monthWrap .calday .cecart{font-size:13px !important;line-height:1.3 !important;padding:3px 8px !important}
+  #monthWrap .calday .csub{font-size:11.5px !important;line-height:1.4 !important;padding:3px 4px !important;
+    white-space:normal !important;width:100% !important;box-sizing:border-box !important;
+    border-radius:12px !important;overflow-wrap:normal !important;word-break:normal !important}
+  #monthWrap .calday .csub span{
+    white-space:nowrap !important;overflow-wrap:normal !important;word-break:normal !important;
+    color:#000000 !important;font-weight:900 !important}
+}
+</style>
 </body>
 </html>
