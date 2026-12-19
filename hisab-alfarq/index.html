@@ -4101,5 +4101,76 @@ if (typeof module !== "undefined" && module.exports){
   }
 }
 </style>
+
+<style id="light-tables-vp13">
+@media screen{
+  /* Tableaux clairs : aucune cellule noire ou sombre, texte noir gras partout */
+  table,table.resp{background:#ffffff !important;color:#000000 !important;
+    border:2.5px solid #000000 !important}
+  th,table.resp th,thead th,thead td{
+    background:#cfe8e2 !important;color:#000000 !important;font-weight:900 !important;
+    border:2px solid #000000 !important;text-shadow:none !important}
+  tbody td,tbody tr td,td{
+    background:#ffffff !important;color:#000000 !important;font-weight:800 !important;
+    border:1.5px solid #000000 !important;text-shadow:none !important}
+  tbody tr:nth-child(even) td{background:#eef3f5 !important}
+  tbody tr:hover td{background:#dff2ec !important}
+  td *,th *{color:#000000 !important;text-shadow:none !important}
+  td.num,td.receipt,td.plate,.num{background:#ffffff !important;color:#000000 !important;
+    font-weight:900 !important;box-shadow:inset 0 0 0 2px #000000 !important}
+  .group20row td{background:#c9f5e3 !important;color:#000000 !important;
+    font-weight:900 !important;box-shadow:inset 0 0 0 2px #000000 !important}
+  td .badge,td .status,td .pill{border:2px solid #000000 !important;font-weight:900 !important}
+  td button{background:#ffffff !important;color:#000000 !important;
+    border:2px solid #000000 !important;font-weight:900 !important}
+  td button.danger{background:#e11d48 !important;color:#ffffff !important}
+  td input[type="checkbox"]{width:20px;height:20px;accent-color:#0bbf8a}
+  @media (max-width:760px){
+    th,table.resp th,thead th{background:#e3e6ff !important;color:#000000 !important}
+    tbody td,tbody tr td,td{background:#ffffff !important;color:#000000 !important}
+    tbody tr:nth-child(even) td{background:#f2f4ff !important}
+    tbody tr:hover td{background:#e3e6ff !important}
+    .group20row td{background:#ffffff !important;color:#000000 !important;
+      box-shadow:inset 0 0 0 2px #000000 !important}
+  }
+}
+</style>
+
+<style id="dark-cells-white-text-vp13">
+@media screen{
+  /* Cellules sombres restantes : fond noir, texte blanc pur, gras, plus grand,
+     cadre blanc. Surtout la colonne Chauffeur. Les cellules claires gardent
+     leur texte noir. Ecran uniquement : impression intacte. */
+  td.driver,#confirmWrap tbody td:nth-child(4),th.col-driver,table.resp th.col-driver{
+    background:#000000 !important;color:#ffffff !important;
+    font-weight:900 !important;font-size:18px !important;line-height:1.35 !important;
+    border:2.5px solid #ffffff !important;
+    box-shadow:inset 0 0 0 2px #ffffff !important;text-shadow:none !important}
+  th.col-driver,table.resp th.col-driver{font-size:16px !important}
+  td.driver *,#confirmWrap tbody td:nth-child(4) *,th.col-driver *{
+    color:#ffffff !important;font-weight:900 !important;text-shadow:none !important}
+  tbody tr:nth-child(even) td.driver,tbody tr:hover td.driver,
+  #confirmWrap tbody tr:nth-child(even) td:nth-child(4),
+  #confirmWrap tbody tr:hover td:nth-child(4){
+    background:#000000 !important;color:#ffffff !important}
+  /* Autres elements sombres des tableaux : texte blanc pur, gras, cadre blanc */
+  td .badge.short,td .badge.extra,td .badge.equal,td button.danger{
+    color:#ffffff !important;font-weight:900 !important;font-size:15px !important;
+    border:2px solid #ffffff !important;box-shadow:0 0 0 1.5px #000000 !important;
+    text-shadow:none !important}
+  /* Suivi sombre sur PC : nom du chauffeur en blanc pur, gras, plus grand */
+  .suivirow .meta{color:#ffffff !important;font-weight:900 !important;font-size:16px !important}
+  @media (max-width:760px){
+    /* Telephone : colonne Chauffeur noire, texte blanc pur, gras, cadre blanc */
+    td.driver,#confirmWrap tbody td:nth-child(4),th.col-driver,table.resp th.col-driver{
+      background:#000000 !important;color:#ffffff !important;
+      font-weight:900 !important;font-size:17px !important;
+      border:2.5px solid #ffffff !important;
+      box-shadow:inset 0 0 0 2px #ffffff !important}
+    th.col-driver,table.resp th.col-driver{font-size:15px !important}
+    .suivirow .meta{color:#000000 !important;font-weight:900 !important;font-size:15px !important}
+  }
+}
+</style>
 </body>
 </html>
