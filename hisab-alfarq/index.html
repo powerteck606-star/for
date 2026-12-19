@@ -3955,5 +3955,151 @@ if (typeof module !== "undefined" && module.exports){
 })();
 </script>
 
+<style id="white-frame-black-line-vp13">
+@media screen{
+  /* Cadre blanc, ligne noire : cartes et cellules du calendrier (PC sombre) */
+  .card,section.card,header.top,.day,.suivilist,.modal,.diffbox,.workdaybox,.syncbox,
+  #hotspotBox,#githubBox,#dropboxBox,.settings-card,.panel,.box,.dialog,.empty-box,.quintal-box,
+  .daterow,.calday,button.calday.has,.calday.emptyday,.suivirow,#sideNav,#dayModal .sheet{
+    border:3px solid #ffffff !important;
+    outline:2px solid #000000 !important;outline-offset:0 !important;
+    box-shadow:0 0 0 2px #000000,0 18px 40px rgba(0,0,0,.48),inset 0 0 0 2px #000000 !important}
+  .calday.today{outline:2px solid #000000 !important;
+    box-shadow:0 0 0 2px #000000,0 0 0 6px #2ee6a8,0 18px 40px rgba(0,0,0,.48),inset 0 0 0 2px #000000 !important}
+  .calday.focused{box-shadow:0 0 0 2px #000000,inset 0 0 0 4px #2ee6a8,0 18px 40px rgba(0,0,0,.48) !important}
+  .calday.dropover,.daterow.dropover{outline:3px solid #000000 !important}
+  @media (max-width:760px){
+    /* Telephone clair : ligne noire nette autour des cartes blanches */
+    .card,section.card,header.top,.day,.suivilist,.modal,.diffbox,.workdaybox,.syncbox,
+    #hotspotBox,#githubBox,#dropboxBox,.settings-card,.panel,.box,.dialog,.empty-box,.quintal-box,
+    .daterow,.calday,button.calday.has,.calday.emptyday,.suivirow,#sideNav,#dayModal .sheet{
+      border:2.5px solid #000000 !important;
+      outline:2px solid #ffffff !important;outline-offset:0 !important;
+      box-shadow:0 0 0 2px #ffffff,0 14px 32px rgba(20,26,51,.20) !important}
+    .calday.today{outline:2px solid #ffffff !important;
+      box-shadow:0 0 0 2px #ffffff,0 0 0 6px #5b5ff0,0 14px 32px rgba(20,26,51,.20) !important}
+    .calday.focused{box-shadow:0 0 0 2px #ffffff,inset 0 0 0 4px #5b5ff0,0 14px 32px rgba(20,26,51,.20) !important}
+    .calday.dropover,.daterow.dropover{outline:3px solid #000000 !important}
+  }
+}
+</style>
+
+<style id="black-numbers-vp13">
+@media screen{
+  /* Chiffres noirs, gras et lisibles (PC sombre + telephone clair).
+     Sur fond sombre : badge blanc a cadre noir. Ecran uniquement. */
+  .calday .dnum,.daterow .dnum{
+    display:inline-block;background:#ffffff !important;color:#000000 !important;
+    border:2px solid #000000 !important;border-radius:999px;padding:1px 10px;
+    font-weight:900 !important;text-shadow:none !important;line-height:1.25}
+  .calday .ccount{
+    background:#ffffff !important;color:#000000 !important;
+    border:2px solid #000000 !important;font-weight:900 !important;text-shadow:none !important}
+  .calday .cecart,.calday .csub{
+    display:inline-block;background:#ffffff !important;color:#000000 !important;
+    border:1.5px solid #000000 !important;border-radius:999px;padding:1px 8px;
+    font-weight:900 !important;text-shadow:none !important}
+  .calday .csub span{color:#000000 !important;font-weight:900 !important}
+  .totals .chip,.chip,.tot,.tot.short,.tot.extra{
+    background:#ffffff !important;color:#000000 !important;
+    border:2px solid #000000 !important;font-weight:900 !important;text-shadow:none !important}
+  .tot b,.chip b,.totals b{color:#000000 !important;font-weight:900 !important}
+  td.num,td.receipt,td.plate,.num{
+    background:#ffffff !important;color:#000000 !important;font-weight:900 !important;
+    box-shadow:inset 0 0 0 2px #000000 !important;text-shadow:none !important}
+  td.num b,td.receipt b,td.plate b{color:#000000 !important;font-weight:900 !important}
+  .group20row td{color:#000000 !important;font-weight:900 !important}
+  .diffbox .val,.diffbox.short .val,.diffbox.extra .val,.diffbox.equal .val{
+    display:inline-block;background:#ffffff !important;color:#000000 !important;
+    border:2.5px solid #000000 !important;border-radius:999px;padding:2px 22px;
+    font-weight:900 !important;text-shadow:none !important}
+  .suivirow .plate{
+    display:inline-block;background:#ffffff !important;color:#000000 !important;
+    border:2px solid #000000 !important;border-radius:999px;padding:1px 12px;
+    font-weight:900 !important;text-shadow:none !important}
+  .confirmalert{font-weight:900 !important}
+  @media (max-width:760px){
+    /* Telephone clair : memes chiffres noirs, badges blancs cadres noirs */
+    .calday .dnum,.calday .ccount,.calday .cecart,.calday .csub,
+    .totals .chip,.chip,.tot,td.num,td.receipt,td.plate,.suivirow .plate{
+      background:#ffffff !important;color:#000000 !important;
+      border-color:#000000 !important;font-weight:900 !important}
+    .group20row td{background:#ffffff !important;color:#000000 !important;
+      box-shadow:inset 0 0 0 2px #000000 !important}
+    .diffbox .val{background:#ffffff !important;color:#000000 !important;
+      border:2.5px solid #000000 !important}
+  }
+}
+</style>
+
+<style id="no-glass-solid-vp13">
+@media screen{
+  /* Sans style verre : cartes solides opaques, aucun blur.
+     Couleurs gardees, cadre blanc/ligne noire et chiffres noirs gardes. */
+  *{backdrop-filter:none !important;-webkit-backdrop-filter:none !important}
+  body{background:#06202c !important}
+  body::before{background:none !important}
+  .card,section.card,header.top,.day,.suivilist,.modal,.diffbox,.workdaybox,.syncbox,
+  #hotspotBox,#githubBox,#dropboxBox,.settings-card,.panel,.box,.dialog,.empty-box,.quintal-box,
+  #dayModal .sheet{
+    background:#0d3a4d !important;
+    box-shadow:0 0 0 2px #000000,0 10px 24px rgba(0,0,0,.45),inset 0 0 0 2px #000000 !important}
+  header.top,#sideNav{background:#0a3040 !important;
+    box-shadow:0 0 0 2px #000000,0 10px 24px rgba(0,0,0,.45),inset 0 0 0 2px #000000 !important}
+  .daterow,.calday,button.calday.has{background:#aeb9be !important;color:#000000 !important;
+    box-shadow:0 0 0 2px #000000,0 8px 18px rgba(0,0,0,.40),inset 0 0 0 2px #000000 !important}
+  .calday.emptyday{background:#0a3040 !important;color:#ffffff !important;
+    box-shadow:0 0 0 2px #000000,0 8px 18px rgba(0,0,0,.40),inset 0 0 0 2px #000000 !important}
+  .calday.today{box-shadow:0 0 0 2px #000000,0 0 0 6px #2ee6a8,0 8px 18px rgba(0,0,0,.40),inset 0 0 0 2px #000000 !important}
+  .suivirow{background:#082a3a !important;
+    box-shadow:0 0 0 2px #000000,0 8px 18px rgba(0,0,0,.40),inset 0 0 0 2px #000000 !important}
+  .dayhead{background:#0a3040 !important}
+  button,.drop{background:#66757c !important;color:#ffffff !important}
+  button.primary,.btn-primary,.btn-save,.primary,.filterbar button.active,#suiviAddBtn,.phonebtn{
+    background:#0bbf8a !important;color:#000000 !important}
+  button.danger{background:#e11d48 !important;color:#ffffff !important}
+  input,select,textarea{background:#ffffff !important;color:#000000 !important;font-weight:700}
+  table{background:#0d3a4d !important}
+  th,table.resp th{background:#0a3040 !important;color:#ffffff !important}
+  tbody tr td{background:#0d3a4d !important}
+  tbody tr:nth-child(even) td{background:#082a3a !important}
+  tbody tr:hover td{background:#11465c !important}
+  td.num,td.receipt,td.plate,.num{background:#ffffff !important;color:#000000 !important}
+  .group20row td{background:#0bbf8a !important;color:#000000 !important}
+  .group20row td.num{background:#ffffff !important;color:#000000 !important}
+  #dayModal,.modalback{background:rgba(2,16,24,.78) !important}
+  .toast{background:#0a3040 !important;color:#ffffff !important}
+  @media (max-width:760px){
+    body{background:#eef2ff !important}
+    .card,section.card,header.top,.day,.suivilist,.modal,.diffbox,.workdaybox,.syncbox,
+    #hotspotBox,#githubBox,#dropboxBox,.settings-card,.panel,.box,.dialog,.empty-box,.quintal-box,
+    #dayModal .sheet,#sideNav{
+      background:#ffffff !important;
+      box-shadow:0 0 0 2px #ffffff,0 10px 24px rgba(20,26,51,.18) !important}
+    .daterow,.calday,button.calday.has{background:#ffffff !important;color:#000000 !important;
+      box-shadow:0 0 0 2px #ffffff,0 8px 18px rgba(20,26,51,.16) !important}
+    .calday.emptyday{background:#e8edff !important;color:#000000 !important;
+      box-shadow:0 0 0 2px #ffffff,0 8px 18px rgba(20,26,51,.16) !important}
+    .calday.today{box-shadow:0 0 0 2px #ffffff,0 0 0 6px #5b5ff0,0 8px 18px rgba(20,26,51,.16) !important}
+    .suivirow{background:#f8f9ff !important;
+      box-shadow:0 0 0 2px #ffffff,0 8px 18px rgba(20,26,51,.16) !important}
+    .dayhead{background:#eef0ff !important}
+    button,.drop{background:#ffffff !important;color:#000000 !important}
+    button.primary,.btn-primary,.btn-save,.primary,.filterbar button.active,#suiviAddBtn,.phonebtn{
+      background:#5b5ff0 !important;color:#ffffff !important}
+    button.danger{background:#e11d48 !important;color:#ffffff !important}
+    table{background:#ffffff !important}
+    th,table.resp th{background:#eef0ff !important;color:#000000 !important}
+    tbody tr td{background:#ffffff !important}
+    tbody tr:nth-child(even) td{background:#f7f8ff !important}
+    tbody tr:hover td{background:#eef0ff !important}
+    td.num,td.receipt,td.plate,.num{background:#ffffff !important;color:#000000 !important}
+    .group20row td{background:#ffffff !important;color:#000000 !important;
+      box-shadow:inset 0 0 0 2px #000000 !important}
+    #dayModal,.modalback{background:rgba(30,35,80,.45) !important}
+    .toast{background:#232946 !important;color:#ffffff !important}
+  }
+}
+</style>
 </body>
 </html>
