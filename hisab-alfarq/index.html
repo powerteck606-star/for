@@ -2135,6 +2135,11 @@ var syncTimer = null, syncApplying = false;
 var DELETED_KEY = "hisabAlfarq.deletedKeys.v1";
 function deletedKeys(){ try { return JSON.parse(localStorage.getItem(DELETED_KEY) || "[]"); } catch(e){ return []; } }
 function addDeletedKey(k){ var d = deletedKeys(); if (d.indexOf(k) < 0){ d.push(k); try { localStorage.setItem(DELETED_KEY, JSON.stringify(d)); } catch(e){} } }
+/* VP13 fix comptage 2026-12-19 : marque de variante (ancienne ligne
+   ticket remplacee par la ligne bon, camion toujours present) :
+   prefixe "variant:" pour ne pas la confondre avec une suppression,
+   qui elle doit aussi retirer la copie bon/ticket du meme camion. */
+function addVariantKey(k){ addDeletedKey("variant:" + k); }
 var DELETED_SUIVI_KEY = "hisabAlfarq.deletedSuivi.v1";
 function deletedSuivi(){ try { return JSON.parse(localStorage.getItem(DELETED_SUIVI_KEY) || "[]"); } catch(e){ return []; } }
 /* VP13 fix : la marque de suppression vise UN voyage (plaque + date
@@ -2218,7 +2223,9 @@ function sameCanonEntry(a, b){
   return a.date === b.date;
 }
 function mergeCanonEntry(cur, r){
-  var fileRow = cur.fileDate ? cur : (r.fileDate ? r : null);
+  var fileRow = (cur.fileDate && !cur.workDate && !cur.ticketDate) ? cur :
+                ((r.fileDate && !r.workDate && !r.ticketDate) ? r :
+                (cur.fileDate ? cur : (r.fileDate ? r : null)));
   var ticketRow = (r.workDate || r.ticketDate) ? r :
                   ((cur.workDate || cur.ticketDate) ? cur : null);
   var out = {};
@@ -2243,22 +2250,74 @@ function mergeCanonEntry(cur, r){
   if (!isFinite(out.created)) out.created = 0;
   return out;
 }
+function isTicketEntry(e){ return !!(e && (e.workDate || e.ticketDate)); }
+function isFileOnlyEntry(e){ return !!(e && e.fileDate && !isTicketEntry(e)); }
+function bonTicketPair(a, b){
+  if (!a || !b) return false;
+  var ra = bonKey(a.receipt), rb = bonKey(b.receipt);
+  if (!ra || !rb || ra === rb) return false;
+  if (!((isFileOnlyEntry(a) && isTicketEntry(b)) ||
+        (isFileOnlyEntry(b) && isTicketEntry(a)))) return false;
+  return sameTruck(a, b);
+}
 function dedupeEntries(rows, tomb){
   var out = [], banned = [];
+  var tombRows = [];
+  if (tomb) Object.keys(tomb).forEach(function(k){
+    if (String(k).indexOf("variant:") === 0) return;
+    var parts = String(k).split("|");
+    if (parts.length === 5) tombRows.push({ receipt:parts[0], date:parts[1],
+      plate:parts[2], announced:parseNum(parts[3]), net:parseNum(parts[4]) });
+  });
+  function tombPair(r){
+    return tombRows.some(function(b){
+      if (!b.plate || !r.plate || plateKey(b.plate) !== plateKey(r.plate))
+        return false;
+      if (bonKey(b.receipt) === bonKey(r.receipt)) return false;
+      if (!(parseNum(b.announced) > 0) ||
+          Math.abs(parseNum(b.announced) - parseNum(r.announced)) > 0.004)
+        return false;
+      var da = isoDayNum(b.date), db = isoDayNum(r.date);
+      return isFinite(da) && isFinite(db) && Math.abs(da - db) <= 1 &&
+             (isTicketEntry(r) || isFileOnlyEntry(r));
+    });
+  }
   (rows || []).forEach(function(r){
     if (!r || !r.date) return;
+    if (tomb && tomb["variant:" + syncRowKey(r)]) return;
     if (tomb && tomb[syncRowKey(r)]){
       banned.push(r);
-      out = out.filter(function(x){ return !sameCanonEntry(x, r); });
+      out = out.filter(function(x){
+        return !sameCanonEntry(x, r) && !bonTicketPair(x, r); });
       return;
     }
-    if (banned.some(function(b){ return sameCanonEntry(b, r); })) return;
+    if (tombPair(r)) return;
+    if (banned.some(function(b){
+      return sameCanonEntry(b, r) || bonTicketPair(b, r); })) return;
     for (var i = 0; i < out.length; i++){
       if (sameCanonEntry(out[i], r)){ out[i] = mergeCanonEntry(out[i], r); return; }
     }
     out.push(r);
   });
-  return out;
+  /* VP13 fix comptage 2026-12-19 : ligne bon (PDF, un PC) + ligne
+     ticket (liaison, autre PC) du meme camion = un seul camion.
+     Fusion seulement si la paire est sans ambiguite des deux cotes,
+     pour ne jamais fusionner deux voyages reels de la meme plaque. */
+  var candLists = out.map(function(row, i){
+    var cand = [];
+    for (var j = 0; j < out.length; j++)
+      if (j !== i && bonTicketPair(row, out[j])) cand.push(j);
+    return cand;
+  });
+  var drop = {};
+  candLists.forEach(function(cand, i){
+    if (cand.length !== 1) return;
+    var k = cand[0];
+    if (k <= i || candLists[k].length !== 1 || candLists[k][0] !== i) return;
+    out[i] = mergeCanonEntry(out[i], out[k]);
+    drop[k] = true;
+  });
+  return out.filter(function(row, i){ return !drop[i]; });
 }
 function syncSignature(data){
   /* VP13 fix : on compare le CONTENU, pas seulement l'heure d'envoi.
@@ -2814,6 +2873,8 @@ async function handlePdfFiles(fileList, targetDate){
       return liaisonReceipts[bonKey(e.receipt)] && sameTruck(e, r);
     })[0] || null;
     if (liaisonEntry){ restoreDriverName(liaisonEntry, r);
+      addVariantKey(syncRowKey(liaisonEntry));
+      liaisonEntry.receipt = latinDigits(r.receipt).trim();
       if (!liaisonEntry.ticketDate) liaisonEntry.ticketDate = liaisonEntry.date;
       if (!normalizeHeure(liaisonEntry.ticketHeure) && normalizeHeure(liaisonEntry.heure))
         liaisonEntry.ticketHeure = normalizeHeure(liaisonEntry.heure);
@@ -2913,6 +2974,7 @@ function importLiaisonRecords(records){
       /* Doublon déjà créé (ticket + bon) : garder la ligne du bon,
          poids du ticket, supprimer la ligne du ticket. */
       applyTicket(others[0], true);
+      addVariantKey(syncRowKey(byReceipt));
       entries = entries.filter(function(e){ return e !== byReceipt; });
       updated++; return;
     }
@@ -3507,6 +3569,255 @@ if (typeof module !== "undefined" && module.exports){
     #sideNav button{width:auto;flex:1;min-height:52px;font-size:9.5px}
     #dayModal{padding:8px}#dayModal .sheet{padding:16px;max-height:94vh}
     #dayModal .sheethead h2{font-size:22px}
+  }
+}
+@media print{#sideNav,#dayModal{display:none !important}}
+</style>
+<!-- VP13 two dashboards (2026-12-19) : PC dark blue-green glass, phone light white/violet. Screen only, print and logic untouched. -->
+<style id="two-dashboards-vp13">
+@media screen{
+  :root{--ink:#ffffff!important;--muted:#b9d6de!important;--line:rgba(94,234,212,.32)!important;
+    --dark:#06283a!important;--red:#ff5c7a!important;--redbg:rgba(255,92,122,.18)!important;
+    --green:#2ee6a8!important;--greenbg:rgba(46,230,168,.18)!important;--radius:24px!important}
+  html{background:#04141f}
+  body{background:
+    radial-gradient(980px 560px at 88% -12%,rgba(46,230,168,.30),transparent 60%),
+    radial-gradient(820px 620px at -12% 28%,rgba(37,99,235,.34),transparent 62%),
+    radial-gradient(760px 720px at 58% 118%,rgba(13,148,136,.30),transparent 60%),
+    linear-gradient(145deg,#06283a 0%,#04141f 52%,#03231f 100%) fixed !important;
+    color:#ffffff !important;font-family:"Segoe UI",system-ui,Arial,sans-serif}
+  body::before{background:
+    radial-gradient(620px 420px at 86% 6%,rgba(46,230,168,.22),transparent 62%),
+    radial-gradient(700px 520px at 6% 92%,rgba(59,130,246,.20),transparent 62%) !important}
+  .wrap{margin-left:104px !important;max-width:1500px}
+  .card,section.card,header.top,.day,.suivilist,.modal,.diffbox,.workdaybox,.syncbox,
+  #hotspotBox,#githubBox,#dropboxBox,.settings-card,.panel,.box,.dialog,.empty-box,.quintal-box{
+    background:linear-gradient(150deg,rgba(20,83,105,.72),rgba(6,40,58,.86) 55%,rgba(4,35,31,.90)) !important;
+    border:1.5px solid rgba(94,234,212,.34) !important;border-radius:26px !important;
+    box-shadow:0 22px 48px rgba(0,0,0,.46),inset 0 1px 0 rgba(255,255,255,.14) !important;
+    backdrop-filter:blur(16px) saturate(1.3);-webkit-backdrop-filter:blur(16px) saturate(1.3);
+    color:#ffffff !important}
+  header.top h1{font-size:30px;font-weight:900;letter-spacing:.2px}
+  header.top h1 span{background:linear-gradient(145deg,#2ee6a8,#0bbf8a) !important;color:#03251b !important;
+    border:0 !important;border-radius:999px !important;box-shadow:0 8px 20px rgba(46,230,168,.35) !important}
+  header.top .today{background:linear-gradient(145deg,#2ee6a8,#0bbf8a) !important;color:#03251b !important;
+    border:0 !important;border-radius:999px !important;font-weight:900}
+  .companyhead img,.datalogo{background:#ffffff !important;border-radius:18px !important;
+    box-shadow:0 12px 28px rgba(0,0,0,.35) !important}
+  h1,h2,h3,h4,.dtitle,.caltitle,.today,.companyname{color:#ffffff !important;text-shadow:0 1px 3px rgba(0,0,0,.45)}
+  .sub,p,label,.wdnote,.meta,.empty,.confirmempty{color:#b9d6de !important}
+  strong,b{color:#ffffff}
+  button,.drop,input[type="file"]::file-selector-button{
+    border-radius:999px !important;border:1.5px solid rgba(94,234,212,.42) !important;
+    background:linear-gradient(150deg,rgba(20,83,105,.78),rgba(6,40,58,.92)) !important;color:#ffffff !important;
+    padding:9px 16px !important;font-weight:800 !important;
+    box-shadow:0 8px 20px rgba(0,0,0,.34),inset 0 1px 0 rgba(255,255,255,.14) !important;
+    text-shadow:none !important;cursor:pointer;transition:transform .15s,filter .15s}
+  button:hover,.drop:hover{filter:brightness(1.18);transform:translateY(-1px)}
+  button.primary,.btn-primary,.btn-save,.primary,.filterbar button.active,#suiviAddBtn,.phonebtn{
+    background:linear-gradient(145deg,#2ee6a8,#0bbf8a) !important;color:#03251b !important;
+    border-color:rgba(255,255,255,.75) !important;box-shadow:0 10px 24px rgba(46,230,168,.34) !important}
+  button.danger{background:linear-gradient(145deg,#fb7185,#e11d48) !important;color:#ffffff !important;
+    border-color:rgba(255,255,255,.65) !important}
+  .filterbar button[data-filter="short"]{background:rgba(255,92,122,.20) !important;color:#ffd7de !important;border-color:rgba(255,92,122,.65) !important}
+  .filterbar button[data-filter="extra"]{background:rgba(46,230,168,.20) !important;color:#c9ffec !important;border-color:rgba(46,230,168,.65) !important}
+  .filterbar button[data-filter="short"].active{background:linear-gradient(145deg,#fb7185,#e11d48) !important;color:#ffffff !important}
+  .filterbar button[data-filter="extra"].active{background:linear-gradient(145deg,#2ee6a8,#0bbf8a) !important;color:#03251b !important}
+  .drop{border:2px dashed rgba(46,230,168,.72) !important}
+  .drop.over,.calday.dropover,.daterow.dropover{outline:4px solid #2ee6a8 !important;background:rgba(46,230,168,.22) !important}
+  input,select,textarea{background:rgba(4,26,38,.88) !important;color:#ffffff !important;
+    border:1.5px solid rgba(94,234,212,.45) !important;border-radius:16px !important;padding:9px 12px !important;
+    box-shadow:inset 0 2px 8px rgba(0,0,0,.32) !important}
+  input:focus,select:focus,textarea:focus{outline:2px solid rgba(46,230,168,.85) !important;outline-offset:1px}
+  input::placeholder,textarea::placeholder{color:#8fb4c0 !important}
+  input[type="checkbox"].sel{accent-color:#2ee6a8 !important}
+  table{background:transparent !important;color:#ffffff !important;border-collapse:separate;border-spacing:0}
+  th,table.resp th{background:rgba(46,230,168,.20) !important;color:#ffffff !important;
+    border-color:rgba(94,234,212,.40) !important;font-weight:900;padding:10px !important;text-shadow:none !important}
+  th.col-bon,th.col-driver,table.resp th.col-bon,table.resp th.col-driver{background:rgba(46,230,168,.34) !important}
+  td{border-color:rgba(94,234,212,.24) !important;color:#ffffff !important;padding:9px 10px !important}
+  td.receipt{background:rgba(46,230,168,.20) !important;color:#d9fff2 !important}
+  td.driver input{background:rgba(4,26,38,.92) !important;color:#ffffff !important;border-color:rgba(46,230,168,.55) !important}
+  tbody tr:nth-child(even) td{background:rgba(255,255,255,.05) !important}
+  tbody tr:hover td{background:rgba(46,230,168,.13) !important}
+  tr.grand td{background:rgba(46,230,168,.26) !important;color:#ffffff !important}
+  table.resp tr.bigdiff-short td{background:rgba(255,92,122,.24) !important}
+  table.resp tr.bigdiff-extra td{background:rgba(46,230,168,.24) !important}
+  .group20row td{background:linear-gradient(145deg,#2ee6a8,#0bbf8a) !important;color:#03251b !important;font-weight:900}
+  .num,.ccount,.cecart,.val{font-variant-numeric:tabular-nums;font-weight:900}
+  .diffbox .val{color:#2ee6a8 !important}
+  .diffbox.short .val,.diffbox.short .st,.short,.confirmalert.short{color:#ff8fa3 !important}
+  .diffbox.extra .val,.diffbox.extra .st,.extra,.confirmalert.extra{color:#2ee6a8 !important}
+  .diffbox.equal .val,.diffbox.equal .st,.equal{color:#ffffff !important}
+  .badge.short{background:linear-gradient(145deg,#fb7185,#e11d48) !important;color:#ffffff !important}
+  .badge.extra{background:linear-gradient(145deg,#2ee6a8,#0bbf8a) !important;color:#03251b !important}
+  .badge.equal{background:rgba(255,255,255,.20) !important;color:#ffffff !important}
+  .totals .chip,.chip,.tot{background:rgba(20,83,105,.72) !important;border:1.5px solid rgba(94,234,212,.42) !important;
+    color:#ffffff !important;font-weight:800;border-radius:999px !important;padding:5px 12px !important}
+  .tot.short{background:rgba(255,92,122,.22) !important;color:#ffd7de !important;border-color:rgba(255,92,122,.65) !important}
+  .tot.extra{background:rgba(46,230,168,.22) !important;color:#c9ffec !important;border-color:rgba(46,230,168,.65) !important}
+  .daterow,.calday,button.calday.has{background:linear-gradient(150deg,rgba(20,83,105,.76),rgba(6,40,58,.90)) !important;
+    border:1.5px solid rgba(94,234,212,.38) !important;border-radius:22px !important;color:#ffffff !important;
+    box-shadow:0 14px 30px rgba(0,0,0,.36) !important;cursor:pointer}
+  .daterow:hover,.calday.has:hover{filter:brightness(1.22)}
+  .calday.emptyday{background:rgba(255,255,255,.06) !important;color:#7fa3b0 !important}
+  .calday.today{outline:3px solid #2ee6a8 !important}
+  .calday.focused{box-shadow:inset 0 0 0 2px #2ee6a8,0 14px 30px rgba(0,0,0,.36) !important}
+  .calday .ccount{background:linear-gradient(145deg,#2ee6a8,#0bbf8a) !important;color:#03251b !important;border:0 !important}
+  .calday .csub{color:#9fc3cf !important}
+  .dnum{font-size:1.35em;font-weight:900;color:#ffffff !important}
+  .dayhead{background:rgba(46,230,168,.14) !important;border-bottom:1.5px solid rgba(94,234,212,.36) !important;box-shadow:none !important}
+  .suivirow{background:rgba(4,26,38,.72) !important;border:1.5px solid rgba(94,234,212,.34) !important;border-radius:18px !important;color:#ffffff !important}
+  .suivirow .plate{color:#ffffff !important}
+  .suivilist.loaded{border-color:rgba(46,230,168,.75) !important}
+  #confirmCard{border-color:rgba(255,92,122,.72) !important}
+  .focusbar,.selbar{background:rgba(46,230,168,.18) !important;border:1.5px solid rgba(46,230,168,.60) !important;
+    border-radius:18px !important;color:#ffffff !important;box-shadow:none !important}
+  .toast{background:linear-gradient(145deg,#2ee6a8,#0bbf8a) !important;color:#03251b !important;
+    border-radius:999px !important;font-weight:900}
+  .msg.ok{color:#2ee6a8 !important}.msg.err,.dupwarn{color:#ff8fa3 !important}
+  a{color:#2ee6a8}
+  ::-webkit-scrollbar{width:10px;height:10px}
+  ::-webkit-scrollbar-thumb{background:rgba(46,230,168,.55);border-radius:99px}
+  ::-webkit-scrollbar-track{background:transparent}
+  #sideNav{position:fixed;left:16px;top:50%;transform:translateY(-50%);z-index:900;
+    display:flex;flex-direction:column;gap:10px;padding:14px 10px;border-radius:30px;
+    background:linear-gradient(165deg,rgba(20,83,105,.82),rgba(4,26,38,.94));
+    border:1.5px solid rgba(94,234,212,.40);box-shadow:0 24px 50px rgba(0,0,0,.52),inset 0 1px 0 rgba(255,255,255,.14);
+    backdrop-filter:blur(18px) saturate(1.3);-webkit-backdrop-filter:blur(18px) saturate(1.3)}
+  #sideNav .logo{width:52px;height:52px;border-radius:18px;display:grid;place-items:center;font-size:24px;
+    background:linear-gradient(145deg,#2ee6a8,#0bbf8a);color:#03251b;font-weight:900;margin:0 auto 4px;
+    box-shadow:0 10px 24px rgba(46,230,168,.38)}
+  #sideNav button{width:64px;min-height:58px;padding:7px 2px !important;border-radius:20px !important;
+    display:flex;flex-direction:column;align-items:center;gap:2px;font-size:10.5px;line-height:1.15;
+    background:transparent !important;border-color:transparent !important;box-shadow:none !important;
+    color:#b9d6de !important;font-weight:800}
+  #sideNav button .ic{font-size:22px;line-height:1}
+  #sideNav button:hover{background:rgba(46,230,168,.18) !important;color:#ffffff !important}
+  #sideNav button.active{background:linear-gradient(145deg,#2ee6a8,#0bbf8a) !important;color:#03251b !important;
+    box-shadow:0 10px 24px rgba(46,230,168,.36) !important}
+  #dayModal{position:fixed;inset:0;z-index:1000;display:none;align-items:center;justify-content:center;
+    background:rgba(2,16,24,.72);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);padding:18px}
+  #dayModal.open{display:flex}
+  #dayModal .sheet{width:min(1180px,100%);max-height:92vh;overflow:auto;border-radius:30px;padding:24px;
+    background:linear-gradient(155deg,rgba(20,83,105,.92),rgba(6,40,58,.97) 55%,rgba(4,35,31,.98));
+    border:1.5px solid rgba(94,234,212,.45);box-shadow:0 34px 80px rgba(0,0,0,.62),inset 0 1px 0 rgba(255,255,255,.16);
+    color:#ffffff}
+  #dayModal .sheethead{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin-bottom:14px}
+  #dayModal .sheethead h2{margin:0;font-size:30px}
+  #dayModal .sheetbtns{display:flex;flex-wrap:wrap;gap:8px}
+  .modalback{background:rgba(2,16,24,.72) !important;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+
+  @media (max-width:760px){
+    :root{--ink:#141a33!important;--muted:#7a8199!important;--line:#e2e6ff!important;
+      --dark:#232946!important;--red:#e11d48!important;--redbg:#ffe4e9!important;
+      --green:#059669!important;--greenbg:#d9f7ec!important;--radius:24px!important}
+    html{background:#eef2ff}
+    body{background:
+      radial-gradient(520px 360px at 92% -6%,rgba(124,97,255,.20),transparent 62%),
+      radial-gradient(560px 420px at -14% 34%,rgba(96,165,250,.18),transparent 62%),
+      linear-gradient(180deg,#f7f8ff 0%,#eef2ff 55%,#e8edff 100%) fixed !important;
+      color:#141a33 !important}
+    body::before{background:
+      radial-gradient(420px 300px at 88% 4%,rgba(124,97,255,.14),transparent 62%),
+      radial-gradient(460px 340px at 4% 92%,rgba(96,165,250,.14),transparent 62%) !important}
+    .wrap{margin-left:0 !important;padding:10px 10px 112px !important;max-width:100%}
+    .card,section.card,header.top,.day,.suivilist,.modal,.workdaybox,.syncbox,
+    #hotspotBox,#githubBox,#dropboxBox,.settings-card,.panel,.box,.dialog,.empty-box,.quintal-box{
+      background:linear-gradient(160deg,#ffffff,#f7f8ff) !important;
+      border:1.5px solid #e6eaff !important;border-radius:26px !important;
+      box-shadow:0 16px 36px rgba(80,90,180,.15),inset 0 1px 0 #ffffff !important;
+      backdrop-filter:none;-webkit-backdrop-filter:none;color:#141a33 !important}
+    header.top h1{font-size:24px;color:#141a33 !important;text-shadow:none}
+    header.top h1 span{background:linear-gradient(145deg,#5b5ff0,#7b61ff) !important;color:#ffffff !important;
+      box-shadow:0 8px 20px rgba(91,95,240,.34) !important}
+    header.top .today{background:linear-gradient(145deg,#5b5ff0,#7b61ff) !important;color:#ffffff !important}
+    .companyhead img,.datalogo{box-shadow:0 10px 24px rgba(80,90,180,.16) !important;border-radius:18px !important}
+    h1,h2,h3,h4,.dtitle,.caltitle,.companyname,.dnum{color:#141a33 !important;text-shadow:none}
+    .sub,p,label,.wdnote,.meta,.empty,.confirmempty,.calday .csub{color:#7a8199 !important}
+    strong,b{color:#141a33}
+    button,.drop,input[type="file"]::file-selector-button{
+      background:linear-gradient(160deg,#ffffff,#eef0ff) !important;color:#232946 !important;
+      border:1.5px solid #e2e6ff !important;border-radius:999px !important;
+      box-shadow:0 8px 20px rgba(80,90,180,.14) !important;text-shadow:none !important}
+    button.primary,.btn-primary,.btn-save,.primary,.filterbar button.active,#suiviAddBtn,.phonebtn{
+      background:linear-gradient(145deg,#5b5ff0,#7b61ff) !important;color:#ffffff !important;
+      border-color:rgba(255,255,255,.80) !important;box-shadow:0 12px 26px rgba(91,95,240,.36) !important}
+    button.danger{background:linear-gradient(145deg,#fb7185,#e11d48) !important;color:#ffffff !important}
+    .filterbar button[data-filter="short"]{background:#ffe4e9 !important;color:#9f1239 !important;border-color:#fda4af !important}
+    .filterbar button[data-filter="extra"]{background:#d9f7ec !important;color:#065f46 !important;border-color:#6ee7b7 !important}
+    .filterbar button[data-filter="short"].active{background:linear-gradient(145deg,#fb7185,#e11d48) !important;color:#ffffff !important}
+    .filterbar button[data-filter="extra"].active{background:linear-gradient(145deg,#10b981,#059669) !important;color:#ffffff !important}
+    .drop{border:2px dashed rgba(91,95,240,.62) !important;background:#f5f6ff !important;color:#3730a3 !important}
+    .drop.over,.calday.dropover,.daterow.dropover{outline:4px solid #5b5ff0 !important;background:#eceaff !important}
+    input,select,textarea{background:#f7f8ff !important;color:#141a33 !important;
+      border:1.5px solid #e1e5f5 !important;border-radius:16px !important;
+      box-shadow:inset 0 2px 6px rgba(80,90,180,.08) !important}
+    input:focus,select:focus,textarea:focus{outline:2px solid rgba(91,95,240,.75) !important}
+    input::placeholder,textarea::placeholder{color:#9aa1b8 !important}
+    input[type="checkbox"].sel{accent-color:#5b5ff0 !important}
+    table{background:transparent !important;color:#141a33 !important}
+    th,table.resp th{background:#eef0ff !important;color:#232946 !important;border-color:#e2e6ff !important}
+    th.col-bon,th.col-driver,table.resp th.col-bon,table.resp th.col-driver{background:#e0e2ff !important}
+    td{border-color:#e8ebfa !important;color:#141a33 !important}
+    td.receipt{background:#eceaff !important;color:#3730a3 !important}
+    td.driver input{background:#ffffff !important;color:#141a33 !important;border-color:#c7cbff !important}
+    tbody tr:nth-child(even) td{background:#f7f8ff !important}
+    tbody tr:hover td{background:#eef0ff !important}
+    tr.grand td{background:#e0e2ff !important;color:#141a33 !important}
+    table.resp tr{background:#ffffff !important;border-radius:20px;box-shadow:0 10px 24px rgba(80,90,180,.10)}
+    table.resp td::before{color:#7a8199 !important}
+    table.resp tr.bigdiff-short td{background:#ffe4e9 !important}
+    table.resp tr.bigdiff-extra td{background:#d9f7ec !important}
+    .group20row td{background:linear-gradient(145deg,#5b5ff0,#7b61ff) !important;color:#ffffff !important}
+    .diffbox{background:linear-gradient(145deg,#3b3f8f,#5b5ff0 55%,#7b61ff) !important;color:#ffffff !important;
+      border:0 !important;border-radius:26px !important;box-shadow:0 18px 38px rgba(91,95,240,.34) !important}
+    .diffbox .lbl,.diffbox .val{color:#ffffff !important}
+    .diffbox.short .val,.diffbox.short .st{color:#fecdd3 !important}
+    .diffbox.extra .val,.diffbox.extra .st{color:#a7f3d0 !important}
+    .diffbox.equal .val,.diffbox.equal .st{color:#ffffff !important}
+    .short,.confirmalert.short{color:#e11d48 !important}
+    .extra,.confirmalert.extra{color:#059669 !important}
+    .equal{color:#232946 !important}
+    .badge.short{background:linear-gradient(145deg,#fb7185,#e11d48) !important;color:#ffffff !important}
+    .badge.extra{background:linear-gradient(145deg,#10b981,#059669) !important;color:#ffffff !important}
+    .badge.equal{background:#232946 !important;color:#ffffff !important}
+    .totals .chip,.chip,.tot{background:#eef0ff !important;border:1.5px solid #e2e6ff !important;color:#232946 !important}
+    .tot.short{background:#ffe4e9 !important;color:#9f1239 !important;border-color:#fda4af !important}
+    .tot.extra{background:#d9f7ec !important;color:#065f46 !important;border-color:#6ee7b7 !important}
+    .daterow,.calday,button.calday.has{background:linear-gradient(160deg,#ffffff,#f7f8ff) !important;
+      border:1.5px solid #e6eaff !important;border-radius:22px !important;color:#141a33 !important;
+      box-shadow:0 12px 28px rgba(80,90,180,.13) !important}
+    .calday.emptyday{background:rgba(255,255,255,.55) !important;color:#a3a9bf !important}
+    .calday.today{outline:3px solid #5b5ff0 !important}
+    .calday.focused{box-shadow:inset 0 0 0 2px #5b5ff0,0 12px 28px rgba(80,90,180,.13) !important}
+    .calday .ccount{background:linear-gradient(145deg,#5b5ff0,#7b61ff) !important;color:#ffffff !important}
+    .dayhead{background:#eef0ff !important;border-bottom:1.5px solid #e2e6ff !important}
+    .suivirow{background:#f8f9ff !important;border:1.5px solid #e6eaff !important;border-radius:18px !important;color:#141a33 !important}
+    .suivirow .plate{color:#141a33 !important}
+    .suivilist.loaded{border-color:#6ee7b7 !important}
+    #confirmCard{border-color:#fda4af !important}
+    .focusbar,.selbar{background:#eceaff !important;border:1.5px solid #c7cbff !important;color:#232946 !important}
+    .toast{background:linear-gradient(145deg,#232946,#5b5ff0) !important;color:#ffffff !important}
+    .msg.ok{color:#059669 !important}.msg.err,.dupwarn{color:#e11d48 !important}
+    a{color:#5b5ff0}
+    ::-webkit-scrollbar-thumb{background:rgba(91,95,240,.45)}
+    #sideNav{left:10px;right:10px;top:auto;bottom:10px;transform:none;flex-direction:row;
+      justify-content:space-around;padding:8px 6px;border-radius:28px;
+      background:rgba(255,255,255,.94);border:1.5px solid #e6eaff;
+      box-shadow:0 20px 44px rgba(80,90,180,.24)}
+    #sideNav .logo{display:none}
+    #sideNav button{width:auto;flex:1;min-height:54px;font-size:9.5px;border-radius:20px !important;
+      background:transparent !important;color:#7a8199 !important;box-shadow:none !important}
+    #sideNav button:hover{background:#eef0ff !important;color:#3730a3 !important}
+    #sideNav button.active{background:linear-gradient(145deg,#5b5ff0,#7b61ff) !important;color:#ffffff !important;
+      box-shadow:0 12px 26px rgba(91,95,240,.38) !important}
+    #dayModal{padding:8px;background:rgba(30,35,80,.38)}
+    #dayModal .sheet{padding:16px;max-height:94vh;border-radius:28px;
+      background:linear-gradient(160deg,#ffffff,#f7f8ff);border:1.5px solid #e6eaff;
+      box-shadow:0 28px 64px rgba(80,90,180,.30);color:#141a33}
+    #dayModal .sheethead h2{font-size:22px;color:#141a33 !important}
+    .modalback{background:rgba(30,35,80,.38) !important}
   }
 }
 @media print{#sideNav,#dayModal{display:none !important}}
