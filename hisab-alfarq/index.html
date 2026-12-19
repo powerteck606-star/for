@@ -3905,7 +3905,13 @@ function sameTruck(a, b){
     if (isNaN(da) || isNaN(db)) return workDayOf(a) === workDayOf(b);
     return Math.abs(da - db) <= 86400000;
   }
-  return !isNaN(da) && da === db;
+  /* Sans annoncé, même plaque + même jour ne suffit JAMAIS :
+     un autre voyage de la même plaque serait absorbé et le
+     camion sans annoncé ne serait pas compté (POWER 2026-12-19).
+     Il faut aussi un net proche (<=2, comme Confirmation). */
+  var netDiff = Math.abs(parseNum(a.net) - parseNum(b.net));
+  return !isNaN(da) && !isNaN(db) && Math.abs(da - db) <= 86400000 &&
+         isFinite(netDiff) && netDiff <= 2;
 }
 function uniqueTruckMatch(list, rec){
   var m = (list || []).filter(function(x){ return sameTruck(x, rec); });
@@ -4481,8 +4487,43 @@ function importLiaisonRecords(records){
     if (isDeletedRow(r)) return; /* supprimé dans l'écart : la liaison ne le ramène pas */
     var byReceipt = entries.filter(function(e){
       return bonKey(e.receipt) === bonKey(r.receipt); })[0] || null;
+    var wantedBon0 = ticketPdfBon[bonKey(r.receipt)];
+    /* Réparation (2026-12-19) : l'ancien code absorbait un ticket
+       sans annoncé dans une ligne PDF d'un AUTRE voyage (même
+       plaque, même jour) et écrasait son net : le camion n'était
+       pas compté. Si le fichier connaît ce bon avec un net loin
+       du ticket et que l'appariement global ne les relie pas,
+       la ligne PDF retrouve son net et le ticket devient un
+       camion séparé, compté. */
+    if (!wantedBon0 && !(parseNum(r.announced) > 0)){
+      entries.forEach(function(e){
+        var prow = pdfConfirmRows.filter(function(x){
+          return bonKey(x.receipt) === bonKey(e.receipt); })[0];
+        if (prow && e.fileDate && plateKey(e.plate || "") === plateKey(r.plate || "") &&
+            Math.abs(parseNum(e.net) - parseNum(r.net)) <= 0.004 &&
+            Math.abs(parseNum(prow.net) - parseNum(r.net)) > 2 &&
+            workDayOf(e) === workDayOf(r)){
+          e.net = round2(parseNum(prow.net));
+          e.ticketDate = ""; e.ticketHeure = "";
+          if (normalizeHeure(e.heure) === normalizeHeure(r.heure)) e.heure = "";
+          updated++;
+        }
+      });
+    }
     var others = entries.filter(function(e){
-      return e !== byReceipt && sameTruck(e, r); });
+      if (e === byReceipt || !sameTruck(e, r)) return false;
+      /* Un ticket ne fusionne jamais dans un autre ticket : deux
+         voyages sans annoncé de la même plaque, nets proches,
+         restent deux camions comptés. */
+      if ((e.workDate || e.ticketDate) && !e.fileDate) return false;
+      /* Ligne fichier connue du PDF déposé : seul l'appariement
+         global un-à-un peut la relier à ce ticket. Sans lui, le
+         ticket sans annoncé reste un camion séparé et compté. */
+      var knownFile = pdfConfirmRows.some(function(x){
+        return bonKey(x.receipt) === bonKey(e.receipt); });
+      if (knownFile) return !!wantedBon0 && bonKey(e.receipt) === wantedBon0;
+      return true;
+    });
     function applyTicket(e, isFileRow){
       e.net = round2(parseNum(r.net));
       if (parseNum(r.announced) > 0 && !(parseNum(e.announced) > 0))
