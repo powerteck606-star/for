@@ -3745,6 +3745,19 @@ function applySyncData(data, silent, knownSig){
 }
 var syncFetchBusy = false, syncFetchLast = 0;
 var syncEtagAuto = "", syncEtagGitHub = "";
+var syncLastFullFetch = 0;
+/* 2026-12-21 : un ETag bloque ne doit jamais garder le telephone
+   sur de vieilles donnees. Verification complete (sans ETag) au
+   moins une fois par minute ; entre-temps, 304 economise le
+   transfert quand rien n'a change. */
+function syncEtagStale(){ return Date.now() - syncLastFullFetch > 60000; }
+function syncDataTimeLabel(){
+  var stamp = "";
+  try { stamp = localStorage.getItem(SYNC_STAMP_KEY) || ""; } catch(e) {}
+  var d = stamp ? new Date(stamp) : null;
+  if (!d || isNaN(d.getTime())) return "";
+  return d.toLocaleTimeString([], { hour:"2-digit", minute:"2-digit" });
+}
 var syncRetryTimer = 0, syncRetryCount = 0;
 function syncFetchWithTimeout(url, opts){
   opts = opts || {};
@@ -3785,6 +3798,7 @@ function tryAutoFetchSync(force){
   syncFetchBusy = true; syncFetchLast = Date.now();
   var tk = ""; try { tk = new URLSearchParams(location.search).get("t") || ""; } catch(e) {}
   var headers = {};
+  if (syncEtagStale()) syncEtagAuto = "";
   if (syncEtagAuto) headers["If-None-Match"] = syncEtagAuto;
   syncFetchWithTimeout("hisab-alfarq-sync.json" + (tk ? "?t=" + encodeURIComponent(tk) : ""),
       { cache:"no-store", headers:headers })
@@ -3802,6 +3816,7 @@ function tryAutoFetchSync(force){
       if (t && !applySyncText(t, true)){
         var err = new Error("sync illisible"); err.retryable = true; throw err;
       }
+      if (t) syncLastFullFetch = Date.now();
       syncFetchSucceeded();
     })
     .catch(function(e){ syncFetchFailed(!e || e.retryable !== false, ""); });
@@ -3825,6 +3840,7 @@ function tryGitHubFetch(force){
     "Accept":"application/vnd.github.raw+json",
     "X-GitHub-Api-Version":"2022-11-28"
   };
+  if (syncEtagStale()) syncEtagGitHub = "";
   if (syncEtagGitHub) headers["If-None-Match"] = syncEtagGitHub;
   syncFetchWithTimeout("https://api.github.com/repos/" + encodeURIComponent(cfg.owner) + "/" +
         encodeURIComponent(cfg.repo) + "/contents/hisab-alfarq-sync.json?ref=main",
@@ -3846,9 +3862,13 @@ function tryGitHubFetch(force){
       if (t && !applySyncText(t, true)){
         var err = new Error("sync illisible"); err.retryable = true; throw err;
       }
+      if (t) syncLastFullFetch = Date.now();
       syncFetchSucceeded();
+      /* Heure des DONNEES, pas de la verification : un telephone
+         bloque sur hier ne doit plus afficher "a jour" a l'heure
+         de la lecture (POWER, 2026-12-21). */
       if ($("ghStatus")) $("ghStatus").textContent =
-        "✓ Rapport à jour " + new Date().toLocaleTimeString();
+        "✓ Rapport du PC : " + (syncDataTimeLabel() || new Date().toLocaleTimeString([], { hour:"2-digit", minute:"2-digit" }));
     })
     .catch(function(e){
       syncFetchFailed(!e || e.retryable !== false,
@@ -5033,9 +5053,17 @@ function init(){
       toast("Envoi en cours…");
     } else { tryGitHubFetch(true); toast("Lecture du rapport…"); }
   });
-  /* Version 42 : envoi automatique a l'ouverture du programme PC */
-  if (window.chrome && window.chrome.webview)
+  /* Version 42 : envoi automatique a l'ouverture du programme PC.
+     2026-12-21 (POWER : donnees telephone bloquees, dernier envoi
+     reussi 08:17, aucun a 08:24) : renvoi automatique toutes les
+     45 secondes. L'exe ignore un contenu deja envoye avec succes ;
+     si un envoi a echoue (internet, GitHub), le suivant repart tout
+     seul, sans bouton ni changement suivant. */
+  if (window.chrome && window.chrome.webview){
     setTimeout(function(){ sendPhoneSync(false); }, 2000);
+    setInterval(function(){ sendPhoneSync(false); }, 45000);
+    window.addEventListener("online", function(){ sendPhoneSync(false); });
+  }
   /* Telephone : synchronisation automatique immediate a l'ouverture,
      sans bouton, pour les donnees les plus recentes. L'affichage des
      donnees deja sur l'appareil est deja fait ci-dessus. */
