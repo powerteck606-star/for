@@ -3458,7 +3458,11 @@ function mergeCanonEntry(cur, r){
   }
   out.heure = normalizeHeure((fileRow && fileRow.heure) || cur.heure || r.heure) ||
               normalizeHeure(out.ticketHeure);
-  out.driver = exactDriver(cur.driver) || exactDriver(r.driver);
+  /* 2026-12-21 (POWER) : le PDF donne le fournisseur, le ticket
+     donne le chauffeur. Quand les deux lignes sont le meme camion,
+     la colonne Chauffeur montre le chauffeur du ticket. */
+  out.driver = exactDriver(ticketRow && ticketRow.driver) ||
+               exactDriver(cur.driver) || exactDriver(r.driver);
   out.plate = normalizePlate(cur.plate || r.plate || "");
   out.announced = (parseNum(cur.announced) > 0 || parseNum(r.announced) > 0)
     ? round2(parseNum(cur.announced) > 0 ? parseNum(cur.announced) : parseNum(r.announced))
@@ -4326,6 +4330,29 @@ function renderConfirmation(){
       confirmMiniTable(c.ticketOnly, "Ticket (correct)") + '</div>';
   wrap.innerHTML = h;
 }
+/* 2026-12-21 (POWER «يحفض اسماء و ترقيم») : le programme memorise
+   le chauffeur avec le numero de plaque. Quand un PDF arrive avec
+   le nom du fournisseur, la plaque connue donne le chauffeur
+   enregistre pour cette plaque (ticket le plus recent). */
+function driverForPlate(plate){
+  var key = plateKey(plate || "");
+  if (!key) return "";
+  var best = "", bestDate = "";
+  (liaisonRecords || []).forEach(function(t){
+    if (t && plateKey(t.plate || "") === key && exactDriver(t.driver) &&
+        String(t.date || "") >= bestDate){
+      best = exactDriver(t.driver); bestDate = String(t.date || "");
+    }
+  });
+  if (best) return best;
+  (entries || []).forEach(function(e){
+    if (e && plateKey(e.plate || "") === key && exactDriver(e.driver) &&
+        (e.ticketDate || e.workDate) && String(e.date || "") >= bestDate){
+      best = exactDriver(e.driver); bestDate = String(e.date || "");
+    }
+  });
+  return best;
+}
 async function handlePdfFiles(fileList, targetDate){
   var files = Array.prototype.slice.call(fileList || [])
     .filter(function(f){ return /\.pdf$/i.test(f.name) || f.type === "application/pdf"; });
@@ -4359,7 +4386,22 @@ async function handlePdfFiles(fileList, targetDate){
   /* Version 28 : réimporter le même PDF restaure le nom du chauffeur
      exactement comme dans le fichier, même si la ligne existe déjà
      (les anciens noms normalisés ne restent pas affichés). */
-  function restoreDriverName(e, r){
+  function restoreDriverName(e, r, ticket){
+    /* Le nom du PDF est le fournisseur. Si un ticket du pont-bascule
+       correspond a cette ligne (meme plaque + annonce, appariement
+       un-a-un), le chauffeur affiche est celui du ticket, jamais
+       le fournisseur. Sans ticket, le nom du fichier reste. */
+    var ticketDriver = exactDriver(ticket && ticket.driver);
+    if (e && ticketDriver){
+      if (e.driver !== ticketDriver){ e.driver = ticketDriver; namesRestored++; }
+      return;
+    }
+    if (e && (e.ticketDate || e.workDate) && exactDriver(e.driver)) return;
+    var byPlate = driverForPlate(r.plate || (e && e.plate));
+    if (e && byPlate){
+      if (e.driver !== byPlate){ e.driver = byPlate; namesRestored++; }
+      return;
+    }
     var exact = exactDriver(r.driver);
     if (e && exact && e.driver !== exact){ e.driver = exact; namesRestored++; }
   }
@@ -4376,7 +4418,7 @@ async function handlePdfFiles(fileList, targetDate){
     if (isDeletedRow(r)){ skippedDup++; return; }
     var existing = entries.filter(function(e){
       return bonKey(e.receipt) === bonKey(r.receipt); })[0] || null;
-    if (existing){ restoreDriverName(existing, r);
+    if (existing){ restoreDriverName(existing, r, pdfTicketMatch[ri] !== undefined ? liaisonRecords[pdfTicketMatch[ri]] : null);
       if (!(parseNum(existing.announced) > 0)) existing.announced = round2(parseNum(r.announced));
       existing.date = r.date; existing.fileDate = true; existing.workDate = false;
       if (normalizeHeure(r.heure) && existing.heure !== normalizeHeure(r.heure))
@@ -4407,7 +4449,7 @@ async function handlePdfFiles(fileList, targetDate){
       liaisonEntry = cands[0] || null;
     }
     if (liaisonEntry) usedLiaisonEntries[liaisonEntry.id || bonKey(liaisonEntry.receipt)] = true;
-    if (liaisonEntry){ restoreDriverName(liaisonEntry, r);
+    if (liaisonEntry){ restoreDriverName(liaisonEntry, r, matchedTicket);
       if (!(parseNum(liaisonEntry.announced) > 0)) liaisonEntry.announced = round2(parseNum(r.announced));
       addVariantKey(syncRowKey(liaisonEntry));
       liaisonEntry.receipt = latinDigits(r.receipt).trim();
@@ -4419,7 +4461,8 @@ async function handlePdfFiles(fileList, targetDate){
       skippedDup++; return; }
     entries.push({ id:uid(), date:r.date, heure:normalizeHeure(r.heure), fileDate:true,
       receipt:latinDigits(r.receipt).trim(),
-      plate:normalizePlate(r.plate), driver:exactDriver(r.driver),
+      plate:normalizePlate(r.plate),
+      driver:exactDriver(matchedTicket && matchedTicket.driver) || driverForPlate(r.plate) || exactDriver(r.driver),
       announced:round2(parseNum(r.announced)), net:round2(parseNum(r.net)),
       created:Date.now() });
     added++;
@@ -4546,6 +4589,7 @@ function importLiaisonRecords(records){
     });
     function applyTicket(e, isFileRow){
       e.net = round2(parseNum(r.net));
+      if (exactDriver(r.driver)) e.driver = exactDriver(r.driver);
       if (parseNum(r.announced) > 0 && !(parseNum(e.announced) > 0))
         e.announced = round2(parseNum(r.announced));
       /* Version 40 : le ticket corrige le poids, jamais la date du
@@ -4566,6 +4610,7 @@ function importLiaisonRecords(records){
     if (byReceipt){
       if (Math.abs(parseNum(byReceipt.net) - parseNum(r.net)) > 0.004 ||
           (parseNum(r.announced) > 0 && !(parseNum(byReceipt.announced) > 0)) ||
+          (exactDriver(r.driver) && byReceipt.driver !== exactDriver(r.driver)) ||
           (normalizeHeure(r.heure) && byReceipt.heure !== normalizeHeure(r.heure))){
         applyTicket(byReceipt, pdfConfirmRows.some(function(x){
           return bonKey(x.receipt) === bonKey(byReceipt.receipt); })); updated++;
